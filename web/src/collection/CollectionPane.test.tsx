@@ -554,3 +554,130 @@ test('a level that arrives meanwhile does not lose the ids of a press', async ()
   expect(fireEvent.dragStart(alex, { dataTransfer: data })).toBe(true)
   expect(data.setData).toHaveBeenCalledWith(DRAG_TYPE, '[1,2]')
 })
+
+const scanned = (finishedAt: number, state = 'idle') => ({ state, lastScan: { finishedAt } })
+const statusAsked = () => asked('/api/library/status').length
+
+const grown: Server = (path, params) =>
+  path.length === 0
+    ? { nodes: [...(library(path, params) as { nodes: CollectionNode[] }).nodes, node('k-sam', 'Sam Reed')] }
+    : library(path, params)
+
+function setHidden(hidden: boolean) {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(hidden ? 'hidden' : 'visible')
+  void act(() => void document.dispatchEvent(new Event('visibilitychange')))
+}
+
+async function showScanned(answer: Answer = scanned(100)) {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  libraryStatus = answer
+  show()
+  await find('Alex Rivers')
+  await tick(10)
+}
+
+test('a scan that finished since the tree was loaded loads it again, where it was', async () => {
+  await showScanned()
+  fireEvent.click(open('Alex Rivers'))
+  await find('Low Tide k-alex')
+  const list = screen.getByRole('list', { name: 'Collection tree' })
+  fireEvent.scroll(list, { target: { scrollTop: 30 } })
+  server = grown
+  libraryStatus = scanned(200)
+  await tick(61_000)
+  expect(await find('Sam Reed')).toBeInTheDocument()
+  expect(open('Alex Rivers')).toHaveAttribute('aria-expanded', 'true')
+  expect(open('Low Tide k-alex')).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'Collection tree' })).toBe(list)
+  expect(list.scrollTop).toBe(30)
+  // Once is enough.
+  const trees = asked().length
+  await tick(120_000)
+  expect(asked()).toHaveLength(trees)
+})
+
+test('the status is asked about once a minute, and only while the page is visible', async () => {
+  await showScanned()
+  expect(statusAsked()).toBe(1)
+  await tick(59_000)
+  expect(statusAsked()).toBe(1)
+  await tick(2000)
+  expect(statusAsked()).toBe(2)
+  setHidden(true)
+  await tick(300_000)
+  expect(statusAsked()).toBe(2)
+  setHidden(false)
+  await tick(10)
+  expect(statusAsked()).toBe(3)
+  setHidden(true)
+  setHidden(false)
+  await tick(10)
+  expect(statusAsked()).toBe(3)
+  vi.restoreAllMocks()
+})
+
+test('a running scan is followed every few seconds only while the pane is showing', async () => {
+  await showScanned(scanned(100, 'scanning'))
+  await tick(5100)
+  expect(statusAsked()).toBe(2)
+  void act(() => showPane('context'))
+  await tick(30_000)
+  expect(statusAsked()).toBe(2)
+  server = grown
+  libraryStatus = scanned(200)
+  void act(() => showPane('collection'))
+  await tick(10)
+  expect(statusAsked()).toBe(3)
+  expect(await find('Sam Reed')).toBeInTheDocument()
+})
+
+test.each([[404], [{ lastScan: 'soon' }], [{ state: 7 }]] as const)(
+  'a status of %j leaves the tree alone',
+  async (answer) => {
+    await showScanned()
+    const trees = asked().length
+    libraryStatus = answer
+    await tick(61_000)
+    expect(statusAsked()).toBe(2)
+    expect(asked()).toHaveLength(trees)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  },
+)
+
+test('a tree that could not be loaded again stays, and is tried again', async () => {
+  await showScanned()
+  server = () => 500
+  libraryStatus = scanned(200)
+  await tick(61_000)
+  expect(open('Alex Rivers')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  server = grown
+  await tick(60_000)
+  expect(await find('Sam Reed')).toBeInTheDocument()
+})
+
+test('the unfiltered tree is loaded again after a scan that ran during a filter', async () => {
+  await showScanned()
+  type('alex')
+  await tick(300)
+  server = grown
+  libraryStatus = scanned(200)
+  await tick(61_000)
+  await find('Sam Reed')
+  type('')
+  await tick(300)
+  expect(await find('Sam Reed')).toBeInTheDocument()
+})
+
+test('a drag after a scan asks for the ids again', async () => {
+  await showScanned()
+  const press = () =>
+    fireEvent.pointerDown(open('Alex Rivers'), { pointerType: 'mouse', button: 0 })
+  press()
+  press()
+  expect(asked('/api/collection/track-ids')).toHaveLength(1)
+  libraryStatus = scanned(200)
+  await tick(61_000)
+  press()
+  expect(asked('/api/collection/track-ids')).toHaveLength(2)
+})

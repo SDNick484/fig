@@ -40,12 +40,12 @@ export function run(view: View, target: Target, action: Action): void {
 }
 
 // A drag must have its data the moment it starts, so a node's ids are fetched on
-// the press. null while they are on the way. Kept for one tree, by its id, which
-// stays while levels are added to it.
-let pressed = { view: 0, ids: new Map<string, number[] | null>() }
+// the press. null while they are on the way. Kept for one tree, by its top level,
+// which stays while levels are added to it and is new after a scan.
+let pressed = { root: null as unknown, ids: new Map<string, number[] | null>() }
 
 export function prepareDrag(view: View, path: readonly string[]): void {
-  if (pressed.view !== view.id) pressed = { view: view.id, ids: new Map() }
+  if (pressed.root !== view.root) pressed = { root: view.root, ids: new Map() }
   const { ids: known } = pressed
   const key = JSON.stringify(path)
   if (known.has(key)) return
@@ -57,7 +57,7 @@ export function prepareDrag(view: View, path: readonly string[]): void {
 }
 
 export function startDrag(event: DragEvent, view: View, target: Target): void {
-  const known = pressed.view === view.id ? pressed.ids : undefined
+  const known = pressed.root === view.root ? pressed.ids : undefined
   const ids = 'trackId' in target ? [target.trackId] : known?.get(JSON.stringify(target.path))
   dragTracks(event, ids)
 }

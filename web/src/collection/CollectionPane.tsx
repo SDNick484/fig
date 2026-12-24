@@ -3,7 +3,7 @@ import { showPane } from '../layout/panes'
 import type { PaneTab } from '../paneTab'
 import { FilterBar } from './FilterBar'
 import { GroupMenu } from './GroupMenu'
-import { clearFilter, failure, loading, reload, start, status, view } from './store'
+import { clearFilter, failure, loading, reload, start, status, view, watchLibrary } from './store'
 import { Tree } from './Tree'
 import './collection.css'
 
@@ -31,7 +31,11 @@ function Body() {
 }
 
 export function CollectionPane() {
-  useEffect(start, [])
+  useEffect(() => {
+    const stop = watchLibrary()
+    start()
+    return stop
+  }, [])
   return (
     <section class="fig-pane" aria-label="Collection">
       <header class="fig-collection-header">

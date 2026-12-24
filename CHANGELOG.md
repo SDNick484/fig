@@ -44,3 +44,4 @@ One line per change, added at the end of this file.
 - Tracks and albums in the Music tab can be dragged to the playlist with a mouse.
 - Move up and Move down in a playlist's menu reorder the saved and the smart playlists.
 - Settings can remove a saved email, from home.
+- The Collection pane loads its tree again after a scan finishes, with the same branches open and the same scroll position.

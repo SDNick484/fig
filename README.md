@@ -82,3 +82,4 @@ One line per feature, added at the end of this table.
 | Drag from the Music tab | Drag a song or an album from the Music tab into the playlist with a mouse |
 | Playlist order | Move a saved or smart playlist up or down from its menu |
 | Remove a saved email | Settings can clear the address used for remote sign-in, from home |
+| Collection after a scan | The tree picks up new music on its own, with your open branches and place kept |
