@@ -871,6 +871,13 @@ def test_what_follows_a_finished_scan(
         assert job.priority == 0
 
 
+def test_moodbars_are_made_after_a_scan(ctx: JobContext, music: Path) -> None:
+    write_song(music / "a.mp3")
+    assert ctx.jobs.get("moodbar_backfill", "") is None
+    scan(ctx)
+    assert ctx.jobs.get("moodbar_backfill", "") is not None
+
+
 def test_every_kind_that_follows_a_scan_has_a_handler() -> None:
     assert set(scanner.AFTER_SCAN) <= set(HANDLERS)
 
