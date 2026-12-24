@@ -48,6 +48,7 @@ def settings(tmp_path: Path) -> Settings:
         allowed_hosts=["testserver"],
         providers_enabled=False,
         web_dir=None,
+        run_worker=False,  # tests/jobs turns it on
     )
 
 

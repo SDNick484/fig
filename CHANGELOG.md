@@ -20,3 +20,4 @@ One line per change, added at the end of this file.
 - Release workflow for version tags, a compose file, and the install, remote access, and backup guides.
 - Lyrics and Wiki context tabs: synced lyrics that follow the song and seek on a tap, and Wikipedia on the artist, album, and song.
 - Profiles API: list, create, rename, recolor, and delete profiles. Names are unique, an Access email picks the matching profile, and the email is never returned.
+- Background jobs: a queue in the database and one low-priority worker process, which waits during a transcode, retries failures, and is replaced if it dies.
