@@ -1,5 +1,6 @@
 """GET and PUT /api/device/state."""
 
+import asyncio
 import json
 import re
 import time
@@ -7,6 +8,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.types import Message
 
 from fig.db import Database
 from tests.factories import make_profile
@@ -165,6 +167,41 @@ def test_deeply_nested_state_is_opaque(client: TestClient, alex: dict[str, str])
     body = b"[" * 1500 + b"]" * 1500
     assert client.put(URL, content=body, headers=alex).status_code == 204
     assert client.get(URL, headers=alex).content == body
+
+
+def test_a_page_that_goes_away_while_it_saves_is_no_server_error(
+    client: TestClient, database: Database, alex: dict[str, str]
+) -> None:
+    messages = iter(
+        [
+            {"type": "http.request", "body": b'{"rows":', "more_body": True},
+            {"type": "http.disconnect"},
+        ]
+    )
+
+    async def receive() -> Message:
+        return next(messages)
+
+    async def send(message: Message) -> None:
+        pass
+
+    headers = {"Host": "testserver", **CHANGE, **alex}
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "PUT",
+        "scheme": "http",
+        "path": URL,
+        "raw_path": URL.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+        "client": ("127.0.0.1", 1),
+        "server": ("testserver", 80),
+    }
+    asyncio.run(client.app(scope, receive, send))  # raises what the server would log
+    assert rows(database) == []
 
 
 def test_state_unused_for_a_year_is_removed_on_write(

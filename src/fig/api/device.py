@@ -13,6 +13,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 from fig.api.deps import get_db, require_profile
 from fig.db import Database
@@ -57,10 +58,14 @@ async def _read_body(request: Request) -> bytes:
     if declared.isdecimal() and int(declared) > MOST_BYTES:
         raise too_large
     body = bytearray()
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > MOST_BYTES:
-            raise too_large
+    try:
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > MOST_BYTES:
+                raise too_large
+    except ClientDisconnect:
+        # A page that closes or reloads can take its last save with it. Nobody gets this answer.
+        raise ApiError(400, "bad_request", "The state did not arrive in full") from None
     return bytes(body)
 
 
