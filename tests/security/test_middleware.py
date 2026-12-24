@@ -15,6 +15,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from fig.app import create_app
 from fig.config import Settings
+from tests.factories import make_profile
 from tests.security.conftest import AUDIENCE, CERTS_URL, EMAIL, TEAM, CertsServer, MakeToken
 
 LOOPBACK = "127.0.0.1"
@@ -428,3 +429,19 @@ def ask(app: Any, **request: Any) -> tuple[int, bytes]:
 
     asyncio.run(app(http_scope(**request), receive, send))
     return sent[0]["status"], b"".join(message.get("body", b"") for message in sent[1:])
+
+
+# What routes do with it
+
+
+def test_the_device_cookie_is_secure_through_the_tunnel(
+    access_app: FastAPI, make_token: MakeToken
+) -> None:
+    with access_app.state.db.write() as conn:
+        who = {"X-Fig-Profile": str(make_profile(conn))}
+    with TestClient(access_app, base_url="https://testserver") as client:
+        away = client.get("/api/device/state", headers={**who, **tunnel(make_token())})
+        home = client.get("/api/device/state", headers=who)
+    assert (away.status_code, home.status_code) == (200, 200)
+    assert "secure" in away.headers["set-cookie"].lower().split("; ")
+    assert "secure" not in home.headers["set-cookie"].lower().split("; ")

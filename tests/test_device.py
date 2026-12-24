@@ -6,12 +6,8 @@ import time
 from collections.abc import Iterator
 
 import pytest
-from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from starlette.types import ASGIApp, Receive, Scope, Send
 
-from fig.app import create_app
-from fig.config import Settings
 from fig.db import Database
 from tests.factories import make_profile
 
@@ -72,28 +68,6 @@ def test_the_cookie_is_kept(client: TestClient, alex: dict[str, str]) -> None:
     assert client.cookies["fig_device"] == first
     # Sent again, so that a device in use does not lose it after 400 days.
     assert f"fig_device={first};" in reply.headers["set-cookie"]
-
-
-class _ViaTunnel:
-    """Stands in for the middleware that marks tunnel requests."""
-
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http":
-            Request(scope).state.via_tunnel = True
-        await self.app(scope, receive, send)
-
-
-def test_the_cookie_is_secure_through_the_tunnel(settings: Settings) -> None:
-    app: FastAPI = create_app(settings)
-    app.add_middleware(_ViaTunnel)
-    with app.state.db.write() as conn:
-        who = {"X-Fig-Profile": str(make_profile(conn))}
-    with TestClient(app, base_url="https://testserver") as client:
-        reply = client.get(URL, headers=who)
-    assert "secure" in reply.headers["set-cookie"].lower()
 
 
 @pytest.mark.parametrize(
