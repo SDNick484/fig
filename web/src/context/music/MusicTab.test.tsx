@@ -344,3 +344,14 @@ test('the album row still opens from the keyboard', async () => {
   await user.keyboard(' ')
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
 })
+
+test('asks the server for nothing until someone has said who is listening', async () => {
+  const fetched = mockFetch(routes())
+  profileId.value = null
+  render(<MusicTab />)
+  expect(fetched).not.toHaveBeenCalled()
+  void act(() => {
+    profileId.value = 1
+  })
+  expect(await screen.findByText(/Nothing to show yet/)).toBeInTheDocument()
+})

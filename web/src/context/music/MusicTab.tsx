@@ -57,6 +57,8 @@ export function MusicTab() {
   // Only the track matters here: the position changes all the time.
   const trackId = useComputed(() => nowPlaying.value?.trackId ?? null).value
   const profile = profileId.value
+  // The app is already there behind the question who is listening, and what is shown here is theirs.
+  if (profile === null) return <div class="fig-music" />
   return (
     <div class="fig-music">
       {trackId === null ? (
