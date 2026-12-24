@@ -4,3 +4,4 @@ One line per change, added at the end of this file.
 
 - Project scaffold: server, database migrations, health check, frontend build, checks, CI, and container image.
 - Library and profile tables, and `GET /api/tracks`.
+- Working playlist and play order: queue, stop-after, repeat, shuffle, sorting, and undo, as pure functions for the player.
