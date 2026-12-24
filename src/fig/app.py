@@ -17,6 +17,7 @@ from fig.jobs.worker import Worker
 from fig.providers.service import ProviderService
 from fig.security.middleware import install_security
 from fig.smart.defaults import ensure_all_defaults
+from fig.stream.transcode import make_transcoder
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -30,14 +31,17 @@ def create_app(settings: Settings) -> FastAPI:
     ensure_all_defaults(db)
     jobs = JobQueue(db)
     worker = Worker(jobs, settings)
+    transcoder = make_transcoder(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if settings.run_worker:
             worker.start()
+        transcoder.start()
         try:
             yield
         finally:
+            await asyncio.to_thread(transcoder.stop)
             await asyncio.to_thread(worker.stop)
 
     # The documentation pages load scripts from other sites, so there are none.
@@ -52,6 +56,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.settings = settings
     app.state.db = db
     app.state.jobs = jobs
+    app.state.transcoder = transcoder
     app.state.providers = ProviderService(db, settings)
     install_error_handlers(app)
     install_security(app, settings)
