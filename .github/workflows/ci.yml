@@ -129,6 +129,7 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t fig:ci .
+      - run: docker build -f mcp/Dockerfile -t fig-mcp:ci .
       - name: Start it against an empty library
         run: |
           mkdir "$RUNNER_TEMP/music"
@@ -173,6 +174,47 @@ jobs:
           awk '$2 == "/" {print $4}' mounts.txt | grep -q '^ro,'
           awk '$2 == "/music" {print $4}' mounts.txt | grep -q '^ro,'
           docker compose exec -T fig sh -c 'touch /tmp/probe /data/probe && rm /data/probe'
+          # Without the profile, the MCP service is not there.
+          test "$(docker compose ps -a --services)" = fig
+      - name: Start the MCP service beside it
+        working-directory: deploy
+        run: |
+          # Made-up settings. Nothing here reaches Cloudflare: no request carries a token.
+          secret=$(openssl rand -hex 32)
+          sed -i 's/^FIG_ALLOWED_HOSTS=.*/&,fig/' fig.env
+          printf '%s\n' \
+            "FIG_ACCESS_TEAM_DOMAIN=example.cloudflareaccess.com" \
+            "FIG_ACCESS_AUDIENCE=made-up-app-audience" \
+            "FIG_MCP_SECRET=$secret" \
+            "FIG_MCP_AUDIENCE=made-up-mcp-audience" \
+            "FIG_MCP_HOST=fig-mcp.example.com" \
+            "COMPOSE_PROFILES=mcp" >> fig.env
+          docker compose config --quiet
+          docker tag fig-mcp:ci "$(docker compose config --images | grep fig-mcp:)"
+          docker compose up -d --pull never --wait --wait-timeout 120
+          # Healthy only when the service reaches fig by its compose name.
+          curl -fsS http://127.0.0.1:8081/healthz -o mcp-health.json
+          cat mcp-health.json
+          jq -e '.status == "ok"' mcp-health.json
+          # Without a sign-in, the endpoint refuses.
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8081/mcp \
+            -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+          test "$status" = 403
+          # fig refuses a wrong secret, and takes the right one: nobody has that email, so 404.
+          ask() {
+            curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/mcp/profile \
+              -H 'X-Requested-With: XMLHttpRequest' -H "X-Fig-Mcp-Secret: $1" \
+              -H 'Content-Type: application/json' -d '{"email":"alex@example.com"}'
+          }
+          test "$(ask "$(openssl rand -hex 32)")" = 403
+          test "$(ask "$secret")" = 404
+          container=$(docker compose ps -q fig-mcp)
+          test "$(docker inspect -f '{{.State.Health.Status}}' "$container")" = healthy
+          test "$(docker inspect -f '{{.Config.User}}' "$container")" = fig
+          test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$container")" = true
+          test "$(docker inspect -f '{{.HostConfig.Memory}}' "$container")" = 134217728
+          test "$(docker inspect -f '{{len .Mounts}}' "$container")" = 0
+          test "$(docker compose port fig-mcp 8081)" = 127.0.0.1:8081
       - name: Show the container logs
         if: failure()
         run: |

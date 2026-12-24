@@ -65,3 +65,4 @@ One line per change, added at the end of this file.
 - Browser smoke test for the endless playlist, an uploaded cover, and the contrast of text in both themes. Fixed: the placeholder text of fields was hard to read in the dark theme.
 - Finding covers: a search of MusicBrainz for an album with candidates to choose from, and a lookup of all albums that lack a cover, which runs in the background, shows its progress, can be stopped, and starts only when somebody asks for it.
 - MCP service, in `mcp/`: Claude can search the library and read the plays and playlists of the listener who signed in, and can save a new playlist if that is turned on.
+- MCP service container: `fig-mcp`, off unless the compose profile `mcp` is on, released with the same version as fig, and a [guide](docs/mcp.md) to setting it up behind Cloudflare Access.

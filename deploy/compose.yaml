@@ -33,6 +33,38 @@ services:
     stop_grace_period: 30s
     # The health check comes with the image.
 
+  # The MCP service: Claude, signed in through Cloudflare Access, asks about your own
+  # library. Off unless fig.env says COMPOSE_PROFILES=mcp. See docs/mcp.md.
+  # fig's FIG_ALLOWED_HOSTS must include "fig", the name this service calls fig by.
+  fig-mcp:
+    profiles: [mcp]
+    image: ghcr.io/sdnick484/fig-mcp:0.1.0
+    # Only what this service needs, and not all of fig.env. Empty while it is off.
+    environment:
+      FIG_URL: http://fig:8080
+      FIG_MCP_SECRET: "${FIG_MCP_SECRET:-}"
+      FIG_MCP_WRITES: "${FIG_MCP_WRITES:-}"
+      CF_ACCESS_TEAM_DOMAIN: "${FIG_ACCESS_TEAM_DOMAIN:-}"
+      # The tag of the service's own Access application, not of fig's.
+      CF_ACCESS_AUD: "${FIG_MCP_AUDIENCE:-}"
+      MCP_PUBLIC_HOSTS: "${FIG_MCP_HOST:-}"
+    ports:
+      # This machine only. See docs/remote-access.md for how the tunnel reaches it.
+      - "127.0.0.1:${FIG_MCP_PORT:-8081}:8081"
+    depends_on: [fig]
+    mem_limit: 128m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # The health check comes with the image.
+
 volumes:
   fig-data:
     name: fig-data

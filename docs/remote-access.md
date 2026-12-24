@@ -106,6 +106,50 @@ From outside your network, in a private browser window, open
 | 503 | fig has never reached the team's keys. Check the domain, DNS, and outbound HTTPS |
 | 502 from Cloudflare | The tunnel cannot reach the service URL |
 
+## The MCP service
+
+This is the route for [Claude and fig](mcp.md), and only for it. The same tunnel
+serves it, on a host name of its own, with an Access application of its own
+([step 3 of that guide](mcp.md#3-make-a-second-access-application), first).
+Claude connects from Anthropic's servers, so Tailscale cannot be used for this.
+
+Add the route as in [step 4](#4-tunnel-route) above: host name
+`fig-mcp.example.com`, no path, and the HTTP Host Header setting empty. The
+service URL depends on how `cloudflared` runs.
+
+### cloudflared in host network mode, or installed on this machine
+
+Service URL: `http://127.0.0.1:8081`. The compose file publishes the port on this
+machine only, and nothing else is needed.
+
+### cloudflared in a container with its own network
+
+Its `127.0.0.1` is its own, so it must join fig's network and use the service's
+name. Service URL: `http://fig-mcp:8081`. With `cloudflared` as the name of that
+container:
+
+```sh
+docker network connect fig_default cloudflared
+```
+
+That lasts until the container is created anew. To keep it, add the network to
+the compose file of `cloudflared`, keeping the networks it already has:
+
+```yaml
+services:
+  cloudflared:
+    networks: [default, fig_default]
+networks:
+  fig_default:
+    external: true
+```
+
+A container on that network can reach fig as well as the service. While it is
+connected, `docker compose down` in fig cannot remove the network.
+
+A `cloudflared` on another machine cannot reach the service, because the port is
+not published to your network.
+
 ## Tailscale
 
 Nothing goes through Cloudflare's CDN, and no port is opened. Requests carry no

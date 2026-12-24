@@ -96,3 +96,4 @@ One line per feature, added at the end of this table.
 | Endless playlists | A smart playlist can play endlessly: 15 songs are always upcoming, songs can still be added and moved by hand, and Go back brings the earlier playlist back |
 | Covers screen | See which albums lack a cover, choose one found online, or upload a photo of the sleeve, also from an iPad or a phone |
 | ListenBrainz | Each profile can connect its own ListenBrainz account in Settings, to keep a history of the music played |
+| Claude (MCP) | An optional second container lets Claude answer questions about your own library, plays, and playlists, signed in through Cloudflare Access. See [docs/mcp.md](docs/mcp.md) |

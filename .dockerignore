@@ -1,4 +1,4 @@
-# The image needs only what the Dockerfile copies.
+# The images need only what their Dockerfiles copy.
 *
 !LICENSE
 !README.md
@@ -6,6 +6,11 @@
 !requirements.lock
 !src
 !web
+# For mcp/Dockerfile.
+!mcp/README.md
+!mcp/pyproject.toml
+!mcp/requirements.lock
+!mcp/src
 **/__pycache__
 web/node_modules
 web/dist
