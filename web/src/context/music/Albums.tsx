@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks'
 import { api } from '../../api/client'
 import type { AlbumRef, Track } from '../../api/types'
+import { coverUrl } from '../../covers/coverVersion'
+import { coversOpen } from '../../layout/panes'
 import { noteStats, statsMark } from '../../stats/ratings'
 import { ChevronIcon } from '../../ui/icons'
 import { Actions } from './Actions'
@@ -42,7 +44,9 @@ function Tracks({ album }: { album: AlbumRef }) {
 
 function Album({ album, showArtist }: { album: AlbumRef; showArtist: boolean }) {
   const [open, setOpen] = useState(false)
-  const [noCover, setNoCover] = useState(false)
+  // By URL, so that a new cover version is asked for again.
+  const [failed, setFailed] = useState<string>()
+  const cover = coverUrl(album.coverTrackId, 64)
   const ids = async () => (await albumTracks(album.coverTrackId)).map((track) => track.id)
   const drag = useTrackDrag(ids)
   const toggle = () => setOpen(!open)
@@ -71,16 +75,16 @@ function Album({ album, showArtist }: { album: AlbumRef; showArtist: boolean }) 
           {...drag}
         >
           <ChevronIcon class="fig-music-chevron" />
-          {noCover ? (
+          {failed === cover ? (
             <span class="fig-music-thumb" />
           ) : (
             <img
               class="fig-music-thumb"
-              src={`/api/covers/${album.coverTrackId}?size=64`}
+              src={cover}
               alt=""
               loading="lazy"
               draggable={false}
-              onError={() => setNoCover(true)}
+              onError={() => setFailed(cover)}
             />
           )}
           <span class="fig-music-name">
@@ -90,7 +94,16 @@ function Album({ album, showArtist }: { album: AlbumRef; showArtist: boolean }) 
             </span>
           </span>
         </div>
-        <Actions name={album.album} ids={ids} />
+        <Actions
+          name={album.album}
+          ids={ids}
+          more={[
+            {
+              label: 'Change cover',
+              onSelect: () => (coversOpen.value = { trackId: album.coverTrackId }),
+            },
+          ]}
+        />
       </div>
       {open && <Tracks album={album} />}
     </li>

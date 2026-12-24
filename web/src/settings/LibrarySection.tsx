@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { ApiError } from '../api/client'
+import { coversOpen } from '../layout/panes'
 import { messageOf } from '../profiles/current'
 import { useLate } from '../profiles/parts'
 import { fetchStatus, startScan, type LibraryStatus } from './library'
@@ -136,6 +137,9 @@ export function LibrarySection() {
         )}
         <button type="button" class="fig-button" disabled={busy} onClick={() => void scan()}>
           Scan now
+        </button>
+        <button type="button" class="fig-button" onClick={() => (coversOpen.value = {})}>
+          Covers
         </button>
       </div>
     </section>

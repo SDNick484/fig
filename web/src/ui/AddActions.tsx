@@ -1,6 +1,6 @@
 // The plus button and the menu that add music to the working playlist.
 import { PlusIcon } from './icons'
-import { Menu } from './Menu'
+import { Menu, type MenuItem } from './Menu'
 
 export type Action = 'append' | 'queue' | 'playNow' | 'replace'
 
@@ -19,9 +19,11 @@ export interface AddActionsProps {
   onAction: (action: Action) => void
   /** Of the plus button, for rows that keep one tab stop. */
   tabIndex?: number
+  /** Further entries of the menu, after the four. */
+  more?: readonly MenuItem[]
 }
 
-export function AddActions({ name, menuLabel, onAction, tabIndex }: AddActionsProps) {
+export function AddActions({ name, menuLabel, onAction, tabIndex, more = [] }: AddActionsProps) {
   return (
     <>
       <button
@@ -37,7 +39,10 @@ export function AddActions({ name, menuLabel, onAction, tabIndex }: AddActionsPr
       </button>
       <Menu
         label={menuLabel}
-        items={ACTIONS.map(([action, label]) => ({ label, onSelect: () => onAction(action) }))}
+        items={[
+          ...ACTIONS.map(([action, label]) => ({ label, onSelect: () => onAction(action) })),
+          ...more,
+        ]}
       />
     </>
   )

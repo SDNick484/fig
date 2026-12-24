@@ -1,0 +1,232 @@
+.fig-covers-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--context);
+}
+
+.fig-covers-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.fig-covers-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 380px;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.fig-covers-tools {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 60%;
+  overflow: auto;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.fig-covers-screen p {
+  margin: 0;
+}
+
+.fig-covers-screen p:empty {
+  display: none;
+}
+
+.fig-covers-all {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+}
+
+.fig-covers-all > input {
+  width: 18px;
+  height: 18px;
+}
+
+.fig-covers-lookup,
+.fig-covers-running {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.fig-covers-running > progress {
+  width: 100%;
+  accent-color: var(--link);
+}
+
+.fig-covers-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.fig-covers-row {
+  height: 100%;
+}
+
+.fig-covers-row[aria-current='true'] {
+  box-shadow: inset 4px 0 0 var(--bar);
+  font-weight: bold;
+}
+
+.fig-covers-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--stripe);
+  object-fit: cover;
+}
+
+.fig-covers-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fig-covers-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fig-covers-by {
+  color: var(--ink-soft);
+  font-weight: normal;
+}
+
+.fig-covers-detail {
+  min-width: 0;
+  padding: 12px;
+}
+
+.fig-covers-detail > .fig-covers-back {
+  display: none;
+  margin-bottom: 12px;
+}
+
+.fig-covers-album {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+}
+
+.fig-covers-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.fig-covers-current {
+  display: flex;
+  flex: none;
+  width: 180px;
+  height: 180px;
+}
+
+.fig-covers-current > *,
+.fig-covers-candidates img,
+.fig-covers-candidates .fig-covers-none {
+  width: 100%;
+  border-radius: 4px;
+  background: var(--stripe);
+  object-fit: contain;
+}
+
+.fig-covers-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+
+.fig-covers-about {
+  flex: 1;
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+
+.fig-covers-about > h3 {
+  font-size: 15px;
+}
+
+.fig-covers-actions,
+.fig-covers-search,
+.fig-covers-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.fig-covers-search > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fig-covers-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fig-covers-candidates > li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.fig-covers-candidates img,
+.fig-covers-candidates .fig-covers-none {
+  aspect-ratio: 1;
+}
+
+.fig-covers-candidates .fig-button {
+  margin-top: auto;
+}
+
+/* The list and the album take turns where both do not fit. */
+@media (max-width: 799px) {
+  .fig-covers-side,
+  .fig-covers-detail {
+    flex: 1;
+    width: auto;
+    border-right: 0;
+  }
+
+  .fig-covers-body[data-album] > .fig-covers-side,
+  .fig-covers-body:not([data-album]) > .fig-covers-detail {
+    display: none;
+  }
+
+  .fig-covers-detail > .fig-covers-back {
+    display: inline-flex;
+  }
+}
