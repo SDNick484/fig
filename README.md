@@ -9,7 +9,8 @@ uses none of their artwork, icons, or logos.
 
 **Status: 0.1.0, the first release.** To run it, see [docs/install.md](docs/install.md).
 The design is in [docs/spec.md](docs/spec.md) and
-[docs/spec-phase-2.md](docs/spec-phase-2.md). Gapless playback is still to come.
+[docs/spec-phase-2.md](docs/spec-phase-2.md). Gapless playback works on computers, and is still
+to come on phones and tablets.
 
 > **Never expose fig to the internet by port forwarding.** It trusts the local
 > network and has no login of its own. For access away from home, put it behind
@@ -98,3 +99,4 @@ One line per feature, added at the end of this table.
 | ListenBrainz | Each profile can connect its own ListenBrainz account in Settings, to keep a history of the music played |
 | Claude (MCP) | An optional second container lets Claude answer questions about your own library, plays, and playlists, signed in through Cloudflare Access. See [docs/mcp.md](docs/mcp.md) |
 | Rate in the playlist | Tap a star in a row's Rating column, or the stars in its three-dot menu, which is the way on a phone |
+| Gapless playback | On a computer, a song starts right where the one before it ends. A phone or tablet still has a short gap |

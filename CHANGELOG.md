@@ -73,3 +73,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 
 - Rating in the playlist: tap a star of a row, or the stars that are now in its three-dot menu. A tap no longer has to go through a separate bar.
 - Install guide: what to do when Docker in an LXC container cannot set memory limits.
+- Gapless playback on computers: the next song is opened in a second audio element and started by the clock. Phones and tablets keep one element until a test on a real one shows that two work while it is locked.

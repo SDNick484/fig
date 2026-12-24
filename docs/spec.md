@@ -363,6 +363,14 @@ The result decides how gapless is built. If two elements work while locked,
 gapless uses them. If not, it applies only where it does work, and the interface
 does not promise more. Small gaps between tracks are acceptable until then.
 
+**On computers**, where there is no locked screen, two elements take turns. The next
+track is opened in the second one as soon as it is in memory. It is started by the
+clock, because the event for the end of a track comes a little after its last sound.
+If the length of a file cannot be trusted, as with an MP3 that does not state it,
+the event starts it. If the browser refuses the second element, the first one goes
+on alone. Phones and tablets use one element until their row in
+`docs/playback-lab.md` says that case 4 works.
+
 ### 7.5 Play order
 
 - The play order is a list separate from the visible rows, so shuffle never moves

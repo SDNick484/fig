@@ -70,3 +70,15 @@ the milliseconds from the page and what you heard.
 | iPhone | | | | | | | |
 | iPad, home screen app (optional) | | | | | | | |
 | iPhone, home screen app (optional) | | | | | | | |
+
+### Measured on a computer
+
+The gap in the sound itself, recorded in Chromium on Linux from the player's real
+engine, with four tones of 3 seconds in a row, on 2026-12-24. Below zero, the two
+tones overlap.
+
+| File | One element | Two elements |
+|---|---|---|
+| FLAC | 8 ms | -3 to 0 ms |
+| AAC | 8 ms | -3 to 0 ms |
+| MP3 | 8 ms | -3 ms, and 10 ms after a first track that is not in memory |
