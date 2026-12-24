@@ -1,0 +1,114 @@
+.fig-settings-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--context);
+}
+
+.fig-settings-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px;
+}
+
+/* The boxes keep their own height, and the column scrolls. */
+.fig-settings-column > * {
+  flex: none;
+}
+
+.fig-settings-column .fig-box-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.fig-settings-column p {
+  margin: 0 0 6px;
+}
+
+/* A status line with nothing to say takes no room, and stays there to be heard. */
+.fig-settings-column p:empty {
+  position: absolute;
+  margin: 0;
+}
+
+.fig-settings-column .fig-button {
+  align-self: flex-start;
+}
+
+.fig-settings-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fig-settings-group > legend {
+  padding: 0 0 4px;
+  font-weight: bold;
+}
+
+.fig-settings-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+}
+
+.fig-settings-choice > input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.fig-settings-choice-name {
+  width: 6em;
+}
+
+.fig-settings-mood {
+  flex: 1;
+  height: 18px;
+  border-radius: 3px;
+}
+
+.fig-settings-note {
+  color: var(--ink-soft);
+}
+
+.fig-settings-delete {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.fig-settings-errors {
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  list-style: none;
+}
+
+.fig-settings-errors > li {
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+
+.fig-settings-errors > li:nth-child(even) {
+  background: var(--stripe);
+}
+
+.fig-settings-path {
+  display: block;
+  font-weight: bold;
+}

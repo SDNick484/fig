@@ -25,3 +25,4 @@ One line per change, added at the end of this file.
 - Smart playlists API: rules compiled to parameterized SQL, a preview, and five ready-made lists for each profile.
 - Moodbar seek bar and row thumbnail, ported from Strawberry's renderer with its five styles.
 - Collection pane: the library as a tree grouped up to three levels, with a filter, and append, queue, play now, replace playlist, and drag to the playlist.
+- Profiles and settings: choose who is listening, shared devices, and settings for streaming, the moodbar, the profile, and the library.
