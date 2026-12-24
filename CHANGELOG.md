@@ -45,3 +45,8 @@ One line per change, added at the end of this file.
 - Move up and Move down in a playlist's menu reorder the saved and the smart playlists.
 - Settings can remove a saved email, from home.
 - The Collection pane loads its tree again after a scan finishes, with the same branches open and the same scroll position.
+- LRCLIB lyrics: an exact match, then a strict search, for songs without lyrics of their own.
+- Missing covers are fetched in the background from the Cover Art Archive, once per album.
+- Streaming: original files with range requests, and AAC conversion with ffmpeg, one track at a time, in a cache with a size limit.
+- Library scanner: finds new, changed, moved, and missing files at startup, on an interval, and on request, without losing history when the share goes away.
+- On a phone, messages appear above the player and the playlist's footer, and no longer cover their buttons.

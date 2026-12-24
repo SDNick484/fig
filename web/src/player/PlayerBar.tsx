@@ -86,7 +86,11 @@ function Volume() {
 export function PlayerBar() {
   const phone = layoutKind.value === 'phone'
   return (
-    <section class={phone ? 'fig-player fig-player-phone' : 'fig-player'} aria-label="Player">
+    <section
+      class={phone ? 'fig-player fig-player-phone' : 'fig-player'}
+      aria-label="Player"
+      data-below-toast
+    >
       <div class="fig-player-keys">
         <button type="button" aria-label="Previous" onClick={() => player.previous()}>
           <PreviousIcon />

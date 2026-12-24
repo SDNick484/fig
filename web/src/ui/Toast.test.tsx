@@ -1,6 +1,7 @@
-import { act, render, screen } from '@testing-library/preact'
+import { act, render, screen, waitFor } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { layoutKind, visiblePane } from '../layout/panes'
 import { dismissToast, showToast, Toaster } from './Toast'
 
 afterEach(() => {
@@ -36,4 +37,51 @@ test('a newer message replaces the older one and gets its own time', () => {
   void act(() => void vi.advanceTimersByTime(5000))
   expect(screen.getByRole('status')).toHaveTextContent('Two')
   expect(screen.getByRole('status')).not.toHaveTextContent('One')
+})
+
+describe('on the phone', () => {
+  /** A bar at the bottom of the screen. Without a height, it is in a pane that is not shown. */
+  function bar(top: number, height: number) {
+    const element = document.body.appendChild(document.createElement('div'))
+    element.dataset.belowToast = ''
+    element.getBoundingClientRect = () => new DOMRect(0, top, 390, height)
+    return element
+  }
+  const kind = layoutKind.peek()
+  let bars: HTMLElement[]
+
+  beforeEach(() => {
+    layoutKind.value = 'phone'
+    bars = [bar(700, 90)]
+  })
+  afterEach(() => {
+    bars.forEach((element) => element.remove())
+    layoutKind.value = kind
+    visiblePane.value = 'context'
+  })
+
+  test('a message ends above the highest bar at the bottom', () => {
+    bars.push(bar(660, 40))
+    render(<Toaster />)
+    void act(() => showToast('Added 3 tracks'))
+    expect(screen.getByRole('status')).toHaveStyle({ top: '652px', bottom: 'auto' })
+  })
+
+  test('it moves when another pane brings a bar of its own', async () => {
+    const footer = bar(0, 0)
+    bars.push(footer)
+    render(<Toaster />)
+    void act(() => showToast('Added 3 tracks'))
+    expect(screen.getByRole('status')).toHaveStyle({ top: '692px' })
+    footer.getBoundingClientRect = () => new DOMRect(0, 660, 390, 40)
+    void act(() => void (visiblePane.value = 'playlist'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveStyle({ top: '652px' }))
+  })
+
+  test('wider screens keep the place from the style sheet', () => {
+    layoutKind.value = 'medium'
+    render(<Toaster />)
+    void act(() => showToast('Added 3 tracks'))
+    expect(screen.getByRole('status')).not.toHaveAttribute('style')
+  })
 })
