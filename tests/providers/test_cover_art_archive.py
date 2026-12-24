@@ -257,12 +257,15 @@ def test_nothing_usable_is_remembered(
     assert JobQueue(db).get("cover", KEY) is None
 
 
-def test_try_later_becomes_retry_later(online: Settings, db: Database, network: Recorded) -> None:
+@pytest.mark.parametrize(("asked", "waits"), [("7", 3600), ("7200", 7200)])
+def test_try_later_becomes_retry_later_in_an_hour_or_more(
+    online: Settings, db: Database, network: Recorded, asked: str, waits: int
+) -> None:
     add_track(online, db, "a/1.flac", mb_release_id=RELEASE)
-    network.add(FRONT_RELEASE, status=503, headers={"retry-after": "7"})
+    network.add(FRONT_RELEASE, status=503, headers={"retry-after": asked})
     with pytest.raises(RetryLater) as later:
         run(db, online)
-    assert later.value.seconds == 7
+    assert later.value.seconds == waits
 
 
 def test_a_job_run_with_providers_off_concludes_nothing(

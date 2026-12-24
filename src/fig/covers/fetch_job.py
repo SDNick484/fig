@@ -26,6 +26,8 @@ log = logging.getLogger(__name__)
 
 KIND = "cover"
 PRIORITY = 10
+# Nothing waits for a cover, and an album that always gets an error must not ask each minute.
+RETRY_SECONDS = 3600.0
 _NOTHING = "cover-job"  # the name "nothing found" is filed under, apart from any provider
 
 # Two requests at once must not both add the job: adding a running one runs it again.
@@ -84,7 +86,7 @@ def run(ctx: JobContext, key: str) -> None:
 
         result = ProviderService(ctx.db, ctx.settings).lookup("cover", query)
         if isinstance(result, TryLater):
-            raise RetryLater(result.seconds)
+            raise RetryLater(max(result.seconds, RETRY_SECONDS))
         found, source = None, ""
         if isinstance(result, Found):
             source = result.value.source
