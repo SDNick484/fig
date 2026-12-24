@@ -11,3 +11,4 @@ One line per change, added at the end of this file.
 - Filter language: the collection filter grammar, compiled to parameterized SQL, ignoring case and accents.
 - Listen tracking, the play event outbox, and device state sync in the web client.
 - Tag reader: tags, technical properties, embedded covers, and lyrics from audio files.
+- Provider interface and cache for lyrics, wiki, and cover lookups, with rate limits and safe redirects.
