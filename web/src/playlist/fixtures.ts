@@ -1,5 +1,7 @@
 // Shared by the playlist tests.
+import { expect } from 'vitest'
 import type { Track } from '../api/types'
+import { KEEP_RECENT } from './dynamic'
 import type { Action, TrackLookup, Working } from './working'
 import { apply, emptyWorking } from './working'
 
@@ -42,3 +44,31 @@ export const trackOf = (w: Working, rowKey: string | null): number | undefined =
   w.rows.find((r) => r.key === rowKey)?.trackId
 export const orderIds = (w: Working): number[] => w.order.map((k) => trackOf(w, k)!)
 export const rowIds = (w: Working): number[] => w.rows.map((r) => r.trackId)
+
+export function freeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    Object.values(value).forEach(freeze)
+  }
+  return value
+}
+
+/** What holds for every state, whatever has been done to it. */
+export function check(w: Working): void {
+  const keys = w.rows.map((r) => r.key)
+  const known = new Set(keys)
+  expect(known.size).toBe(keys.length)
+  expect([...w.order].sort()).toEqual([...keys].sort())
+  if (w.shuffle === 'off') expect(w.order).toEqual(keys)
+  for (const key of [...w.queue, ...w.history, w.stopAfter, w.current, w.place]) {
+    if (key !== null) expect(known.has(key)).toBe(true)
+  }
+  expect(new Set(w.queue).size).toBe(w.queue.length)
+  if (w.dynamic !== null) {
+    expect([w.shuffle, w.loadedFrom, w.savedIds]).toEqual(['off', null, []])
+    expect(['off', 'track']).toContain(w.repeat)
+    if (w.current !== null) expect(w.place).toBe(w.current)
+    expect(w.dynamic.recent.length).toBeLessThanOrEqual(KEEP_RECENT)
+    expect(w.dynamic.before?.dynamic ?? null).toBeNull()
+  }
+}

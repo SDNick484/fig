@@ -5,6 +5,7 @@ import { track } from '../playlist/fixtures'
 import * as toast from '../ui/Toast'
 import { commands, deviceSettings, nowPlaying } from './commands'
 import { MEDIA_ERROR, settled } from './fakeAudio'
+import { parseSaved } from './saved'
 import { errors, ready, resetPlayer, setup, type Setup } from './testPlayer'
 
 let one: Setup
@@ -537,6 +538,29 @@ describe('songs that cannot be played', () => {
     expect(prepared(false)).toEqual(ids.slice(0, 10))
     expect(player.playing.value).toBe(false)
     expect(said().at(-1)).toMatch(/^Playback stopped/)
+  })
+
+  test('failures push old rows out of an endless list, but not the song that is heard', async () => {
+    const { player, prepares, playing, current, key } = make()
+    await playing(1)
+    const trackIds = Array.from({ length: 16 }, (_, i) => i + 2)
+    player.dispatch({ type: 'startDynamic', playlistId: 3, name: 'Any', trackIds })
+    for (let index = 0; index < 6; index++) {
+      player.playRow(key(index))
+      await settled()
+    }
+    expect(current()).toBe(7)
+    for (let id = 8; id <= 15; id++) prepares.set(id, errors.missing())
+    player.playRow(key(6))
+    await settled()
+    await settled()
+    expect(current()).toBe(16)
+    // Damaged state would be thrown away after a reload.
+    const saved = { working: player.working.value, positionMs: 0 }
+    expect(parseSaved(saved)).toEqual(saved)
+    player.previous()
+    await settled()
+    expect(current()).toBe(7)
   })
 
   test('nine failures and a good one play on, and start the count again', async () => {
