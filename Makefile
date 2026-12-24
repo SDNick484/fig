@@ -7,14 +7,22 @@ UV := $(shell command -v uv 2>/dev/null)
 INSTALL = $(if $(UV),$(UV) pip install --python $(PY),$(PY) -m pip install)
 PYTEST_WORKERS ?= auto
 
+# The MCP service has its own packages, and so its own environment. The recipes run in mcp/.
+MCP_PY := .venv/bin/python
+MCP_INSTALL = $(if $(UV),$(UV) pip install --python $(MCP_PY),$(MCP_PY) -m pip install)
+
 .PHONY: check check-py check-web ruff mypy pytest private eslint tsc vitest web-build \
-	smoke setup setup-py setup-web setup-smoke format lock run dev-web
+	check-mcp ruff-mcp mypy-mcp pytest-mcp shared-mcp \
+	smoke setup setup-py setup-web setup-smoke setup-mcp format lock run dev-web
 
 check: check-py check-web
 
 check-py: ruff mypy pytest private
 
 check-web: eslint tsc vitest web-build
+
+# Not part of `check`: it needs `make setup-mcp`, and shared-mcp reads from GitHub.
+check-mcp: ruff-mcp mypy-mcp pytest-mcp shared-mcp
 
 ruff:
 	$(PY) -m ruff check .
@@ -41,6 +49,20 @@ vitest:
 web-build:
 	cd web && npm run -s build
 
+ruff-mcp:
+	cd mcp && $(MCP_PY) -m ruff check .
+	cd mcp && $(MCP_PY) -m ruff format --check .
+
+mypy-mcp:
+	cd mcp && $(MCP_PY) -m mypy
+
+pytest-mcp:
+	cd mcp && $(MCP_PY) -m pytest -q -n $(PYTEST_WORKERS)
+
+# The files that mcp/shared.lock covers are still those of the pinned commit.
+shared-mcp:
+	cd mcp && $(MCP_PY) scripts/sync_shared.py --check
+
 # The whole app in Chromium and WebKit. Not part of `check`, which needs no browser.
 # `make smoke SMOKE_ARGS="--project='chromium*'"` runs only some of it.
 smoke: web-build
@@ -60,12 +82,17 @@ setup-web:
 setup-smoke:
 	cd web && npx --no-install playwright install $(SMOKE_DEPS) --only-shell chromium webkit
 
+setup-mcp:
+	cd mcp && { test -x $(MCP_PY) || $(if $(UV),$(UV) venv --python $(PYTHON) .venv,$(PYTHON) -m venv .venv); }
+	cd mcp && $(MCP_INSTALL) -c requirements.lock -e '.[dev]'
+
 format:
 	$(PY) -m ruff check --fix .
 	$(PY) -m ruff format .
 
 lock:
 	uv pip compile pyproject.toml --universal --python-version 3.12 -o requirements.lock
+	cd mcp && uv pip compile pyproject.toml --universal --python-version 3.12 -o requirements.lock
 
 run:
 	FIG_MUSIC_DIR=$${FIG_MUSIC_DIR:-music} FIG_DATA_DIR=$${FIG_DATA_DIR:-data} \

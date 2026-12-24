@@ -34,8 +34,11 @@ with generated songs. It is not part of the gate. `make setup-smoke` downloads t
 browsers first. Playwright builds WebKit for Debian and Ubuntu only, so elsewhere run
 `make smoke SMOKE_ARGS="--project='chromium*'"`, and CI does the rest.
 
-`make format` rewrites the Python files, and `make lock` updates
-`requirements.lock` after a change to the dependencies in `pyproject.toml`.
+`make format` rewrites the Python files, and `make lock` updates both
+`requirements.lock` files after a change to the dependencies in a `pyproject.toml`.
+
+The MCP service in [mcp/](mcp/README.md) has its own packages and its own checks:
+`make setup-mcp`, and then `make -j check-mcp`.
 
 The private data check fails on a private network address in any tracked file.
 Set `PRIVACY_DENYLIST` to a list of words (one per line, or separated by commas) to

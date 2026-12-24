@@ -8,6 +8,9 @@ API.
 
 `make setup` once, then `make -j check` is the whole gate.
 
+`mcp/` is a separate service with its own packages: `make setup-mcp` once, then
+`make -j check-mcp`. Never edit the files that `mcp/shared.lock` covers.
+
 ## Global constraints
 
 - License GPL-3.0-or-later. A ported file keeps the original copyright lines and

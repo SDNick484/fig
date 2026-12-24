@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+# Not published to PyPI. It runs as a container beside fig.
+name = "fig-mcp"
+dynamic = ["version"]
+description = "The MCP service of fig: a listener's library, plays, and playlists, behind Cloudflare Access"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Nick Andrade" }]
+classifiers = ["Private :: Do Not Upload"]
+# Versions are pinned exactly in requirements.lock. Run `make lock` after a change.
+# The lower bounds are those of mcp-server-shared, whose modules need these packages.
+dependencies = [
+    "mcp>=2.4,<3",
+    "pyjwt[crypto]>=2.15",
+    "uvicorn>=0.31",
+]
+
+[project.optional-dependencies]
+dev = [
+    # The shared tests need httpx2, and hypothesis for their property checks.
+    "httpx2==2.18.2",
+    "hypothesis>=6",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "pytest-xdist==3.9.0",
+    "ruff==0.17.8",
+]
+
+[tool.hatch.version]
+path = "src/fig_mcp/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fig_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config --import-mode=importlib"
+
+# Line length and rules are those of mcp-server-shared, so that its files pass here unchanged.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]

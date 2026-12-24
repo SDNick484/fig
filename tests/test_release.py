@@ -45,6 +45,26 @@ def code_blocks(document: str, language: str) -> list[str]:
     return re.findall(rf"^```{language}\n(.*?)^```$", document, re.MULTILINE | re.DOTALL)
 
 
+def test_the_mcp_service_has_the_same_version() -> None:
+    assert f'__version__ = "{__version__}"' in read("mcp/src/fig_mcp/__init__.py")
+
+
+def test_ci_checks_the_mcp_service_apart_from_the_app() -> None:
+    mcp = job(read(".github/workflows/ci.yml"), "mcp")
+    assert "name: MCP\n" in mcp
+    assert "make setup-mcp" in mcp
+    assert "make -j check-mcp" in mcp
+
+    def planned(target: str) -> str:
+        """What make would run."""
+        return subprocess.run(
+            ["make", "-n", target], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout
+
+    assert "sync_shared.py --check" in planned("check-mcp")
+    assert "mcp" not in planned("check").replace(str(ROOT), "")
+
+
 def test_release_runs_only_on_version_tags() -> None:
     trigger = read(".github/workflows/release.yml").split("\npermissions:")[0]
     assert 'on:\n  push:\n    tags: ["v*"]\n' in trigger
