@@ -64,3 +64,5 @@ known-first-party = ["fig", "scripts", "tests"]
 python_version = "3.12"
 strict = true
 files = ["src"]
+# mutagen is typed only in places.
+untyped_calls_exclude = ["mutagen"]
