@@ -71,3 +71,10 @@ def test_they_are_listed_as_smart(client: TestClient, settings: Settings) -> Non
     reply = client.get("/api/playlists", headers={"X-Fig-Profile": str(profile)})
     listed = reply.json()["playlists"]
     assert [(p["name"], p["kind"]) for p in listed] == [(name, "smart") for name in NAMES]
+
+
+def test_a_new_profile_has_them_at_once(client: TestClient) -> None:
+    made = client.post("/api/profiles", json={"name": "Alex", "color": "#4f9a94"})
+    assert made.status_code == 201
+    reply = client.get("/api/playlists", headers={"X-Fig-Profile": str(made.json()["id"])})
+    assert [playlist["name"] for playlist in reply.json()["playlists"]] == NAMES

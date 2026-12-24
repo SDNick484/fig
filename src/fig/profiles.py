@@ -13,6 +13,7 @@ from collections.abc import Mapping
 
 from fig.api.models import ProfileModel, ProfileSettingsModel
 from fig.errors import ApiError
+from fig.smart.defaults import ensure_defaults
 
 NAME_LIMIT = 40
 EMAIL_LIMIT = 254
@@ -114,7 +115,7 @@ def create_profile(
 ) -> int:
     """Add a profile inside the caller's transaction, and return its id.
 
-    This is the one place a profile is made. Task 13 adds its default smart playlists here.
+    This is the one place a profile is made. It starts with the default smart playlists.
     """
     clean = clean_name(name)
     if _name_taken(conn, clean, None):
@@ -128,6 +129,7 @@ def create_profile(
     )
     if cursor.lastrowid is None:
         raise RuntimeError("SQLite did not report the new profile's id")
+    ensure_defaults(conn, cursor.lastrowid)
     return cursor.lastrowid
 
 
