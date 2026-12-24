@@ -43,3 +43,4 @@ One line per change, added at the end of this file.
 - One shared plus button and menu for the Collection pane and the Music tab.
 - Tracks and albums in the Music tab can be dragged to the playlist with a mouse.
 - Move up and Move down in a playlist's menu reorder the saved and the smart playlists.
+- Settings can remove a saved email, from home.

@@ -14,7 +14,8 @@ export interface ProfileChanges {
   name?: string
   color?: string
   settings?: ProfileSettings
-  email?: string
+  /** null removes the saved address. */
+  email?: string | null
 }
 
 export const profileList = signal<ProfileList | null>(null)

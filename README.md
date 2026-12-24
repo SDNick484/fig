@@ -81,3 +81,4 @@ One line per feature, added at the end of this table.
 | Playlist | Play, queue, rate, and reorder songs, sort by a column, filter, and save the list, with Undo for sorting, removing, clearing, and replacing |
 | Drag from the Music tab | Drag a song or an album from the Music tab into the playlist with a mouse |
 | Playlist order | Move a saved or smart playlist up or down from its menu |
+| Remove a saved email | Settings can clear the address used for remote sign-in, from home |

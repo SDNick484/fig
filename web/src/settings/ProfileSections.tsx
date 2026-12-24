@@ -122,10 +122,17 @@ function NameAndColor({ profile }: { profile: Profile }) {
 
 function Email({ profile }: { profile: Profile }) {
   const [email, setEmail] = useState('')
+  // What the last save did. The address itself is never known here.
+  const [done, setDone] = useState('')
   const save = useSave()
+  const send = (address: string | null, then: string) =>
+    void save.run(async () => {
+      await updateProfile(profile.id, { email: address })
+      setDone(then)
+    })
   const submit = (event: Event) => {
     event.preventDefault()
-    void save.run(() => updateProfile(profile.id, { email: email.trim() }))
+    send(email.trim(), 'Email saved.')
   }
   return (
     <form class="fig-profiles-form" onSubmit={submit}>
@@ -151,10 +158,20 @@ function Email({ profile }: { profile: Profile }) {
         home.
       </p>
       {save.error && <p role="alert">{save.error}</p>}
-      <p role="status">{save.saved ? 'Email saved.' : ''}</p>
-      <button type="submit" class="fig-button" disabled={save.saving || email.trim() === ''}>
-        Save email
-      </button>
+      <p role="status">{save.saved ? done : ''}</p>
+      <div class="fig-profiles-actions">
+        <button type="submit" class="fig-button" disabled={save.saving || email.trim() === ''}>
+          Save email
+        </button>
+        <button
+          type="button"
+          class="fig-button"
+          disabled={save.saving}
+          onClick={() => send(null, 'No email is saved now.')}
+        >
+          Remove saved email
+        </button>
+      </div>
     </form>
   )
 }
