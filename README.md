@@ -65,3 +65,4 @@ One line per feature, added at the end of this table.
 | Safe access from away | Requests through a Cloudflare Tunnel need a valid Cloudflare Access login. At home, no login is needed |
 | Music tab | The playing song with its rating, score, and play counts, more by the same artist, and recent, newest, and favorite music when nothing plays |
 | Container install | One image and a compose file, with guides to [installing](docs/install.md), [remote access](docs/remote-access.md), and [backups](docs/backup.md) |
+| Lyrics and Wiki | Synced lyrics that follow the song and seek on a tap, and Wikipedia on the artist, album, and song |

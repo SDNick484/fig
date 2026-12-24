@@ -18,3 +18,4 @@ One line per change, added at the end of this file.
 - Request security: Cloudflare Access tokens for tunnel requests, allowed host names, a required header on changes, and security headers.
 - The Music context tab: the playing track with an editable rating, favorite tracks and other albums by the artist, a start page when nothing plays, and `GET /api/albums/{trackId}/tracks`.
 - Release workflow for version tags, a compose file, and the install, remote access, and backup guides.
+- Lyrics and Wiki context tabs: synced lyrics that follow the song and seek on a tap, and Wikipedia on the artist, album, and song.
