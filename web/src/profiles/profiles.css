@@ -1,0 +1,128 @@
+.fig-profiles-behind {
+  height: 100%;
+}
+
+.fig-profiles-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--context);
+}
+
+.fig-profiles-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(420px, 100% - 24px);
+  margin: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.fig-profiles-card p {
+  margin: 0;
+}
+
+.fig-profiles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fig-profiles-list .fig-button {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+}
+
+.fig-profiles-list small {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
+
+.fig-profiles-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--paper);
+  font-weight: bold;
+}
+
+.fig-profiles-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fig-profiles-switch {
+  flex: none;
+  gap: 8px;
+  max-width: 180px;
+  padding: 0 10px 0 5px;
+}
+
+.fig-profiles-form,
+.fig-profiles-kinds {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.fig-profiles-kinds .fig-button {
+  min-height: 52px;
+}
+
+.fig-profiles-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fig-profiles-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fig-profiles-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, var(--touch));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fig-profiles-swatches > legend {
+  padding: 0 0 4px;
+}
+
+.fig-profiles-swatches > label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: 50%;
+}
+
+.fig-profiles-swatches input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}

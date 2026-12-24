@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { loginNeeded } from '../api/client'
+import { loginNeeded, profileId } from '../api/client'
 import { App } from '../App'
+import { kindAsked } from '../profiles/device'
 import { layoutKind, showPane, visiblePane } from './panes'
 import { sidebarWidth } from './Wide'
 
@@ -18,6 +19,9 @@ beforeEach(() => {
   visiblePane.value = 'context'
   sidebarWidth.value = 370
   loginNeeded.value = false
+  // Someone is already listening, so the profile gate has nothing to ask.
+  profileId.value = 1
+  kindAsked.value = true
 })
 afterEach(() => vi.unstubAllGlobals())
 

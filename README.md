@@ -69,3 +69,4 @@ One line per feature, added at the end of this table.
 | Profiles | Each person has a name, a color, and settings. A profile can be matched to a Cloudflare Access email, which suggests it away from home |
 | Playback lab | A page at `/lab/playback` that tests what a device does with audio while locked. See [docs/playback-lab.md](docs/playback-lab.md) |
 | Collection | Browse by up to three levels, filter with words and `column:value`, and add to the playlist with a plus button, a menu, a double-click, or a drag |
+| Profiles and settings | Choose who is listening, be asked again on a shared device after a break, and set streaming quality, moodbar style, profile details, and library scans |
