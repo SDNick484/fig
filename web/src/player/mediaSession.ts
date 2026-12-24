@@ -1,5 +1,6 @@
 // The lock screen, the media keys, and the title of the browser tab.
 import { computed, effect } from '@preact/signals'
+import { coverUrl } from '../covers/coverVersion'
 import type { Player } from './createPlayer'
 
 type Controls = Pick<Player, 'shown' | 'playing' | 'position' | 'tracks' | 'play' | 'pause' | 'previous' | 'next' | 'seek'>
@@ -41,8 +42,8 @@ export function connectMediaSession(
           title: track.title || 'Unknown',
           artist: track.artist,
           album: track.album,
-          artwork: [300, 1000].map((size) => ({
-            src: `/api/covers/${track.id}?size=${size}`,
+          artwork: ([300, 1000] as const).map((size) => ({
+            src: coverUrl(track.id, size),
             sizes: `${size}x${size}`,
             type: 'image/jpeg',
           })),

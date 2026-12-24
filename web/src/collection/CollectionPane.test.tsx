@@ -2,13 +2,14 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest'
 import type { Track } from '../api/types'
-import { showPane, visiblePane } from '../layout/panes'
+import { showPane, visiblePane, coversOpen } from '../layout/panes'
 import { commands, type PlayerCommands } from '../player/commands'
 import { sidebarTabs } from '../sidebar/registry'
 import { dismissToast, Toaster } from '../ui/Toast'
 import { DRAG_TYPE } from './actions'
 import { CollectionPane } from './CollectionPane'
 import { grouping, libraryChanged, resetCollection, type CollectionNode } from './store'
+import { coversChanged, coverVersion } from '../covers/coverVersion'
 
 const node = (key: string, label: string, more: Partial<CollectionNode> = {}): CollectionNode => ({
   key,
@@ -171,6 +172,31 @@ test('album rows have a lazy cover with a placeholder when there is none', async
   fireEvent.error(images[0]!)
   expect(container.querySelector('img')).toBeNull()
   expect(container.querySelector('span.fig-collection-cover')).not.toBeNull()
+})
+
+test('an album node offers Change cover, and a new choice asks for its picture again', async () => {
+  const user = userEvent.setup()
+  const { container } = show()
+  await user.click(await find('Alex Rivers'))
+  await find('Low Tide')
+  await user.click(screen.getByRole('button', { name: 'More for Alex Rivers' }))
+  expect(screen.queryByRole('menuitem', { name: 'Change cover' })).toBeNull()
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: /^More for Low Tide/ }))
+  await user.click(screen.getByRole('menuitem', { name: 'Change cover' }))
+  expect(coversOpen.value).toEqual({ trackId: 7 })
+  coversOpen.value = null
+
+  // A version of its own: the URLs that failed before are remembered.
+  await act(() => coversChanged())
+  fireEvent.error(container.querySelector('img')!)
+  expect(container.querySelector('img')).toBeNull()
+  await act(() => coversChanged())
+  expect(container.querySelector('img')).toHaveAttribute(
+    'src',
+    `/api/covers/7?size=64&v=${coverVersion.value}`,
+  )
+  coverVersion.value = 0
 })
 
 test('offers four presets and three custom levels, and keeps the choice', async () => {

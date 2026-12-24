@@ -51,6 +51,8 @@ async function serverError(response: Response): Promise<ApiError> {
 interface ApiInit {
   method?: string
   body?: unknown
+  /** A body that is sent as it is, such as an image. */
+  raw?: Blob
   /** The profile to act for, when it is not the one chosen now. */
   profile?: number
   /** Lets the request outlive the page. */
@@ -64,13 +66,14 @@ async function send(path: string, init: ApiInit): Promise<Response> {
   const profile = init.profile ?? profileId.value
   if (profile !== null) headers['X-Fig-Profile'] = String(profile)
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (init.raw) headers['Content-Type'] = init.raw.type || 'application/octet-stream'
 
   let response: Response
   try {
     response = await fetch(path, {
       method: init.method ?? 'GET',
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       redirect: 'manual',
       ...(init.keepalive && { keepalive: true }),
     })

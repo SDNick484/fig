@@ -4,6 +4,7 @@ import { LoginBanner } from './layout/LoginBanner'
 import { Phone, PhoneBar } from './layout/Phone'
 import { Wide } from './layout/Wide'
 // Each slot is one file in slots/. A feature fills its file and leaves this one alone.
+import { CoversScreen } from './slots/CoversScreen'
 import { PlayerBar } from './slots/PlayerBar'
 import { ProfileGate } from './slots/ProfileGate'
 import { SettingsScreen } from './slots/SettingsScreen'
@@ -31,6 +32,7 @@ export function App() {
           {phone && <PhoneBar />}
         </div>
         <SettingsScreen />
+        <CoversScreen />
       </ProfileGate>
       <Toaster />
     </>

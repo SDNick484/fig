@@ -91,3 +91,4 @@ One line per feature, added at the end of this table.
 | Collection after a scan | The tree picks up new music on its own, with your open branches and place kept |
 | Dark theme | A dark blue ground for the night, which follows the device or is chosen for it in Settings |
 | Endless playlists | A smart playlist can play endlessly: 15 songs are always upcoming, songs can still be added and moved by hand, and Go back brings the earlier playlist back |
+| Covers screen | See which albums lack a cover, choose one found online, or upload a photo of the sleeve, also from an iPad or a phone |

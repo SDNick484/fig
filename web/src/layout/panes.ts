@@ -27,3 +27,6 @@ export const layoutKind = signal<LayoutKind>(layoutFor(window.innerWidth))
 
 /** Whether the settings screen is open. */
 export const settingsOpen = signal(false)
+
+/** The Covers screen: open while not null, at the album of `trackId` when it has one. */
+export const coversOpen = signal<{ trackId?: number } | null>(null)

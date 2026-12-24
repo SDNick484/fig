@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Track } from '../../api/types'
+import { coverUrl } from '../../covers/coverVersion'
+import { coversOpen } from '../../layout/panes'
 import { setRating, statsOf } from '../../stats/ratings'
+import { Menu } from '../../ui/Menu'
 import { Stars } from '../../ui/Stars'
 import { Score } from './Favorites'
 import { day, exactTime, times } from './format'
@@ -36,15 +39,16 @@ function CoverOverlay({ trackId, onClose }: { trackId: number; onClose: () => vo
       tabIndex={-1}
       onClick={onClose}
     >
-      <img src={`/api/covers/${trackId}?size=1000`} alt="" />
+      <img src={coverUrl(trackId, 1000)} alt="" />
     </div>
   )
 }
 
 function Cover({ trackId }: { trackId: number }) {
   const [large, setLarge] = useState(false)
-  const [none, setNone] = useState(false)
-  if (none) return <span class="fig-music-cover" />
+  const [failed, setFailed] = useState<string>()
+  const url = coverUrl(trackId, 300)
+  if (failed === url) return <span class="fig-music-cover" />
   return (
     <>
       <button
@@ -56,7 +60,7 @@ function Cover({ trackId }: { trackId: number }) {
           setLarge(true)
         }}
       >
-        <img src={`/api/covers/${trackId}?size=300`} alt="" onError={() => setNone(true)} />
+        <img src={url} alt="" onError={() => setFailed(url)} />
       </button>
       {large && <CoverOverlay trackId={trackId} onClose={() => setLarge(false)} />}
     </>
@@ -93,7 +97,20 @@ export function NowPlaying({ track }: { track: Track }) {
             <span dir="auto">{track.album || 'Unknown'}</span>
             {track.year !== null && <span>{track.year}</span>}
           </p>
-          <Stars value={stats.rating} onChange={(rating) => void setRating(track.id, rating)} />
+          <div class="fig-music-rate">
+            <Stars value={stats.rating} onChange={(rating) => void setRating(track.id, rating)} />
+            {track.album && (
+              <Menu
+                label="Actions for the song playing"
+                items={[
+                  {
+                    label: 'Change cover',
+                    onSelect: () => (coversOpen.value = { trackId: track.id }),
+                  },
+                ]}
+              />
+            )}
+          </div>
         </div>
         <dl class="fig-music-facts">
           {stats.score !== null && (

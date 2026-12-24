@@ -2,6 +2,8 @@
 import type { TargetedKeyboardEvent, TargetedMouseEvent } from 'preact'
 import { useMemo, useRef, useState } from 'preact/hooks'
 import type { Track } from '../api/types'
+import { coverUrl } from '../covers/coverVersion'
+import { coversOpen } from '../layout/panes'
 import { AddActions } from '../ui/AddActions'
 import { ChevronIcon } from '../ui/icons'
 import { VirtualList } from '../ui/VirtualList'
@@ -69,23 +71,25 @@ const isDivider = (row: Row) => row.kind === 'divider'
 const indent = (depth: number) => ({ paddingLeft: `${8 + depth * 18}px` })
 
 // Covers the server does not have, so that scrolling back does not ask again.
-const noCover = new Set<number>()
+const noCover = new Set<string>()
 
 function Cover({ id }: { id: number | null }) {
-  const [failed, setFailed] = useState<number | null>(null)
-  if (id === null || failed === id || noCover.has(id)) {
+  const [failed, setFailed] = useState<string | null>(null)
+  // By URL, so that a new cover version is asked for again.
+  const url = id === null ? null : coverUrl(id, 64)
+  if (url === null || failed === url || noCover.has(url)) {
     return <span class="fig-collection-cover" aria-hidden="true" />
   }
   return (
     <img
       class="fig-collection-cover"
-      src={`/api/covers/${id}?size=64`}
+      src={url}
       alt=""
       loading="lazy"
       draggable={false}
       onError={() => {
-        noCover.add(id)
-        setFailed(id)
+        noCover.add(url)
+        setFailed(url)
       }}
     />
   )
@@ -102,6 +106,8 @@ interface ItemProps {
 function Item({ view, row, active, pointer }: ItemProps) {
   const target: Target = row.kind === 'node' ? { path: row.path } : { trackId: row.track.id }
   const label = row.kind === 'node' ? row.node.label : row.track.title
+  // A node that shows a cover is an album.
+  const albumOf = row.kind === 'node' && row.cover ? row.node.coverTrackId : null
   // Whether the node was open before the click that may turn into a double-click.
   const before = useRef(false)
 
@@ -170,6 +176,11 @@ function Item({ view, row, active, pointer }: ItemProps) {
         menuLabel={`More for ${label}`}
         tabIndex={active ? 0 : -1}
         onAction={(action) => run(view, target, action)}
+        more={
+          albumOf === null
+            ? undefined
+            : [{ label: 'Change cover', onSelect: () => (coversOpen.value = { trackId: albumOf }) }]
+        }
       />
     </div>
   )
