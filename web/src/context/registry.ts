@@ -4,3 +4,5 @@ import { inOrder, type PaneTab } from '../paneTab'
 const tabs: PaneTab[] = []
 export const contextTabs = (): PaneTab[] => inOrder(tabs)
 import { musicTab } from './music/MusicTab'; tabs.push(musicTab)
+import { lyricsTab } from './lyrics/LyricsTab'; tabs.push(lyricsTab)
+import { wikiTab } from './wiki/WikiTab'; tabs.push(wikiTab)

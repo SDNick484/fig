@@ -1,0 +1,49 @@
+.fig-wiki {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.fig-wiki > .fig-wiki-tabs {
+  background: transparent;
+}
+
+.fig-wiki-tabs > [role='tab'][aria-selected='true'] {
+  background: var(--paper);
+}
+
+.fig-wiki > .fig-panel {
+  flex: 1;
+  background: var(--paper);
+}
+
+.fig-wiki-scroll {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.fig-wiki-scroll > * {
+  max-width: 66ch;
+}
+
+.fig-wiki-scroll > h3 {
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+
+.fig-wiki-picture {
+  float: right;
+  width: 96px;
+  margin: 0 0 8px 12px;
+  border-radius: 6px;
+}
+
+.fig-wiki-scroll > .fig-wiki-credit {
+  clear: both;
+  color: var(--ink-soft);
+  font-size: 12px;
+}

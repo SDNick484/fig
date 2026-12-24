@@ -1,0 +1,56 @@
+.fig-lyrics-frame {
+  position: relative;
+  height: 100%;
+}
+
+.fig-lyrics-scroll {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.fig-lyrics-scroll > p {
+  margin: 0;
+}
+
+.fig-lyrics-line {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+.fig-lyrics-line[aria-current='true'] {
+  color: var(--fig);
+  font-weight: bold;
+}
+
+.fig-lyrics-gap {
+  height: 14px;
+}
+
+.fig-lyrics-plain {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  user-select: text;
+}
+
+.fig-lyrics-scroll > .fig-lyrics-source {
+  margin-top: 18px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.fig-lyrics-follow {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  box-shadow: 0 8px 26px rgb(27 40 64 / 32%);
+}
