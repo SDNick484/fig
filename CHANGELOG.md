@@ -1,6 +1,8 @@
 # Changelog
 
-One line per change, added at the end of this file.
+One line per change, added at the end of this file. The oldest release comes first.
+
+## 0.1.0 - 2026-12-23
 
 - Project scaffold: server, database migrations, health check, frontend build, checks, CI, and container image.
 - Library and profile tables, and `GET /api/tracks`.
@@ -66,3 +68,5 @@ One line per change, added at the end of this file.
 - Finding covers: a search of MusicBrainz for an album with candidates to choose from, and a lookup of all albums that lack a cover, which runs in the background, shows its progress, can be stopped, and starts only when somebody asks for it.
 - MCP service, in `mcp/`: Claude can search the library and read the plays and playlists of the listener who signed in, and can save a new playlist if that is turned on.
 - MCP service container: `fig-mcp`, off unless the compose profile `mcp` is on, released with the same version as fig, and a [guide](docs/mcp.md) to setting it up behind Cloudflare Access.
+
+## Unreleased
