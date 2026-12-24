@@ -1,0 +1,42 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 42010,
+    "ns": 0,
+    "title": "Queen (band)",
+    "index": 1,
+    "description": "British rock band",
+    "extract": "Queen  are  a British rock band formed in London in 1970 by Freddie Mercury (lead vocals, piano), Brian May (guitar, vocals), and Roger Taylor (drums, vocals), and later joined by John Deacon (bass). Their earliest works were influenced by progressive rock, hard rock and heavy metal, but the band gr"
+   },
+   {
+    "pageid": 148784,
+    "ns": 0,
+    "title": "Queen Latifah",
+    "index": 2,
+    "description": "American rapper and actress (born 1970)",
+    "extract": "Dana Elaine Owens (born March 18, 1970), known professionally by her stage name Queen Latifah, is an American rapper, actress, and singer. She has received various accolades, including a Grammy Award, a Primetime Emmy Award, a Golden Globe Award, three Actor Awards, and two NAACP Image Awards, in ad"
+   },
+   {
+    "pageid": 41953,
+    "ns": 0,
+    "title": "Bohemian Rhapsody",
+    "index": 6,
+    "description": "1975 single by Queen",
+    "extract": "\"Bohemian Rhapsody\" is the penultimate song from British rock band Queen's fourth studio album, A Night at the Opera. It is a suite composed of five main elements: an introduction, a ballad, an opera, a hard rock segment, and a reflective coda. Released in 1975 as the lead single from the album, \"Bo"
+   },
+   {
+    "pageid": 25180,
+    "ns": 0,
+    "title": "Queen",
+    "index": 8,
+    "description": "Topics referred to by the same term",
+    "pageprops": {
+     "disambiguation": ""
+    },
+    "extract": "Queen most commonly refers to:"
+   }
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "searchinfo": {
+   "totalhits": 1
+  },
+  "search": [
+   {
+    "ns": 0,
+    "title": "Q44190",
+    "pageid": 46369,
+    "size": 169729,
+    "wordcount": 436,
+    "snippet": "Radiohead",
+    "timestamp": "2026-11-29T13:28:58Z"
+   }
+  ]
+ }
+}
