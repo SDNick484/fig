@@ -40,22 +40,24 @@ export interface DeviceSettings {
   quality: 'auto' | 'original' | 'smaller'
   shared: boolean
   lastPlayedAt: number | null // Unix seconds
+  theme: 'auto' | 'light' | 'dark'
 }
 
 function parseSettings(value: unknown): DeviceSettings | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { quality, shared, lastPlayedAt } = value as Record<string, unknown>
+  const { quality, shared, lastPlayedAt, theme } = value as Record<string, unknown>
   return {
     quality: quality === 'original' || quality === 'smaller' ? quality : 'auto',
     shared: shared === true,
     lastPlayedAt: typeof lastPlayedAt === 'number' ? lastPlayedAt : null,
+    theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
   }
 }
 
 /** Settings of this device, kept in browser storage. Assign a new object to change one. */
 export const deviceSettings: Signal<DeviceSettings> = persistedSignal(
   'fig.deviceSettings',
-  { quality: 'auto', shared: false, lastPlayedAt: null },
+  { quality: 'auto', shared: false, lastPlayedAt: null, theme: 'auto' },
   parseSettings,
 )
 

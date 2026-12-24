@@ -11,7 +11,7 @@ async function load() {
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
 
-const DEFAULTS = { quality: 'auto', shared: false, lastPlayedAt: null }
+const DEFAULTS = { quality: 'auto', shared: false, lastPlayedAt: null, theme: 'auto' }
 
 test('commands do nothing until the player replaces them', async () => {
   const { commands } = await load()
@@ -34,10 +34,15 @@ test('starts with the defaults and no profile', async () => {
 
 test('keeps the device settings and the profile in browser storage', async () => {
   const first = await load()
-  first.deviceSettings.value = { quality: 'smaller', shared: true, lastPlayedAt: 1000 }
+  first.deviceSettings.value = { quality: 'smaller', shared: true, lastPlayedAt: 1000, theme: 'dark' }
   first.profileId.value = 2
   const second = await load()
-  expect(second.deviceSettings.value).toEqual({ quality: 'smaller', shared: true, lastPlayedAt: 1000 })
+  expect(second.deviceSettings.value).toEqual({
+    quality: 'smaller',
+    shared: true,
+    lastPlayedAt: 1000,
+    theme: 'dark',
+  })
   expect(second.profileId.value).toBe(2)
   second.profileId.value = null
   expect((await load()).profileId.value).toBeNull()
@@ -53,6 +58,16 @@ test.each(['{broken', 'null', '"text"', '[1]', '{"quality":"loud","shared":"yes"
     expect(profileId.value).toBeNull()
   },
 )
+
+test.each(['light', 'dark', 'auto'])('keeps the theme %s', async (theme) => {
+  localStorage.setItem('fig.deviceSettings', JSON.stringify({ theme }))
+  expect((await load()).deviceSettings.value.theme).toBe(theme)
+})
+
+test('a stored value without a theme follows the device', async () => {
+  localStorage.setItem('fig.deviceSettings', '{"quality":"smaller","shared":true}')
+  expect((await load()).deviceSettings.value).toMatchObject({ quality: 'smaller', theme: 'auto' })
+})
 
 test('storage that throws does not stop the app', async () => {
   vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {

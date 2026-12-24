@@ -102,7 +102,7 @@
 
 .fig-current .fig-playlist-mark,
 .fig-current .fig-playlist-by {
-  color: var(--paper);
+  color: var(--on-bar);
 }
 
 .fig-playlist-mark > input {
@@ -114,7 +114,7 @@
   height: 20px;
   border-radius: 10px;
   background: var(--warn);
-  color: var(--ink);
+  color: var(--on-warn);
   font-weight: bold;
   line-height: 20px;
   text-align: center;
@@ -166,7 +166,7 @@
   left: 0;
   height: 3px;
   margin-top: -1px;
-  background: var(--bar-deep);
+  background: var(--link);
   pointer-events: none;
 }
 

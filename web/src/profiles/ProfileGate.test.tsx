@@ -193,7 +193,7 @@ describe('a shared device', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
     profileId.value = sam.id
     kindAsked.value = true
-    deviceSettings.value = { quality: 'auto', shared: true, lastPlayedAt: START / 1000 }
+    deviceSettings.value = { quality: 'auto', shared: true, lastPlayedAt: START / 1000, theme: 'auto' }
     server([alex, sam])
   })
   afterEach(() => vi.restoreAllMocks())
@@ -255,7 +255,7 @@ describe('a shared device', () => {
   })
 
   test('a personal device never asks', async () => {
-    deviceSettings.value = { quality: 'auto', shared: false, lastPlayedAt: null }
+    deviceSettings.value = { quality: 'auto', shared: false, lastPlayedAt: null, theme: 'auto' }
     vi.setSystemTime(START + 86_400_000)
     await open()
     await show('visible')

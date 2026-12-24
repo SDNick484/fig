@@ -57,7 +57,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  color: var(--paper);
+  color: var(--on-bar);
   font-weight: bold;
 }
 

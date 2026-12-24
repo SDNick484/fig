@@ -37,7 +37,7 @@
   width: 58px;
   height: 58px;
   background: var(--fig);
-  color: var(--paper);
+  color: var(--on-bar);
 }
 
 .fig-player-keys :focus-visible {
@@ -87,7 +87,7 @@
 
 .fig-player-mode.fig-player-on {
   background: var(--bar);
-  color: var(--paper);
+  color: var(--on-bar);
 }
 
 .fig-player-volume {

@@ -26,7 +26,9 @@ class Frontend:
             except (OSError, ValueError):  # a name too long, or with a null byte
                 continue
             if found:
-                headers = {"Cache-Control": "no-cache"} if file.suffix == ".html" else None
+                # Files whose names stay the same from one build to the next.
+                stable = file.suffix == ".html" or file == root / "theme.js"
+                headers = {"Cache-Control": "no-cache"} if stable else None
                 return FileResponse(file, headers=headers)
         # Always revalidate the page, so a new build is picked up.
         return FileResponse(index, headers={"Cache-Control": "no-cache"})

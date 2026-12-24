@@ -28,7 +28,7 @@
 }
 
 .fig-lyrics-line[aria-current='true'] {
-  color: var(--fig);
+  color: var(--fig-text);
   font-weight: bold;
 }
 
@@ -52,5 +52,5 @@
   position: absolute;
   right: 12px;
   bottom: 12px;
-  box-shadow: 0 8px 26px rgb(27 40 64 / 32%);
+  box-shadow: 0 8px 26px var(--shadow);
 }
