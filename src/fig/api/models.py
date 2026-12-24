@@ -60,3 +60,21 @@ class PlayEventModel(ApiModel):
     kind: Literal["play", "skip"]
     fraction: float = Field(strict=True, allow_inf_nan=False)
     at: float = Field(strict=True, allow_inf_nan=False)  # Unix seconds
+
+
+class ProfileSettingsModel(ApiModel):
+    moodbar_style: Literal["normal", "angry", "frozen", "happy", "system"]
+
+
+class ProfileModel(ApiModel):
+    """A profile as the API shows it. Its email is never part of it."""
+
+    id: int
+    name: str
+    color: str
+    settings: ProfileSettingsModel
+
+
+class ProfileListModel(ApiModel):
+    profiles: list[ProfileModel]
+    suggested_id: int | None
