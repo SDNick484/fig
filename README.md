@@ -66,3 +66,4 @@ One line per feature, added at the end of this table.
 | Music tab | The playing song with its rating, score, and play counts, more by the same artist, and recent, newest, and favorite music when nothing plays |
 | Container install | One image and a compose file, with guides to [installing](docs/install.md), [remote access](docs/remote-access.md), and [backups](docs/backup.md) |
 | Lyrics and Wiki | Synced lyrics that follow the song and seek on a tap, and Wikipedia on the artist, album, and song |
+| Profiles | Each person has a name, a color, and settings. A profile can be matched to a Cloudflare Access email, which suggests it away from home |
