@@ -9,6 +9,7 @@ from fig.db import Database, migrate
 from fig.errors import install_error_handlers
 from fig.frontend import Frontend
 from fig.providers.service import ProviderService
+from fig.security.middleware import install_security
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -24,6 +25,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.db = db
     app.state.providers = ProviderService(db, settings)
     install_error_handlers(app)
+    install_security(app, settings)
     for router in load_routers():
         app.include_router(router)
     app.router.default = Frontend(settings.web_dir, app.router.default)

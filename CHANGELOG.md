@@ -15,3 +15,4 @@ One line per change, added at the end of this file.
 - Player engine: one audio element with retries, the next track held in memory, and a check of the formats the browser can play.
 - Moodbar builder: a numpy port of the reference, and decoding with ffmpeg.
 - Collection browsing API: the library grouped by up to three levels, one level at a time, with the filter.
+- Request security: Cloudflare Access tokens for tunnel requests, allowed host names, a required header on changes, and security headers.
