@@ -1,0 +1,38 @@
+# fig in Docker. See docs/install.md.
+# Settings are in fig.env, beside this file. Link it as .env too, so that Compose
+# can also read the address and the folders from it: ln -s fig.env .env
+name: fig
+
+services:
+  fig:
+    # A release, never latest. `git checkout` of a newer tag brings a newer line.
+    image: ghcr.io/sdnick484/fig:0.1.0
+    env_file: fig.env
+    ports:
+      - "${FIG_BIND_ADDRESS:-127.0.0.1}:8080:8080"
+    volumes:
+      - type: bind
+        source: "${FIG_HOST_MUSIC:?set it in fig.env, and run: ln -s fig.env .env}"
+        target: /music
+        read_only: true
+        bind:
+          # A mistyped path is an error, not a new empty folder.
+          create_host_path: false
+      # A named volume, or a folder if the value starts with / or ./
+      - "${FIG_HOST_DATA:-fig-data}:/data"
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Reaps what a stopped background job leaves behind.
+    init: true
+    restart: unless-stopped
+    # Time for the job worker to stop, and for open streams to end.
+    stop_grace_period: 30s
+    # The health check comes with the image.
+
+volumes:
+  fig-data:
+    name: fig-data
