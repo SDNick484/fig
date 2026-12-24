@@ -1,0 +1,85 @@
+import { signal } from '@preact/signals'
+import { persistedSignal } from '../storage'
+
+/** The chosen profile, kept in browser storage. */
+export const profileId = persistedSignal<number | null>('fig.profileId', null, (value) =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined,
+)
+
+/** Access wants a new login. LoginBanner shows it, and the next good answer clears it. */
+export const loginNeeded = signal(false)
+
+/**
+ * `code` is the server's, or one of 'network' (status 0), 'login_needed',
+ * 'bad_response', and 'http_error' (an error without the usual body).
+ */
+export class ApiError extends Error {
+  readonly code: string
+  readonly status: number
+
+  constructor(code: string, status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+  }
+}
+
+function needLogin(status: number): ApiError {
+  loginNeeded.value = true
+  return new ApiError('login_needed', status, 'Sign in again')
+}
+
+async function serverError(response: Response): Promise<ApiError> {
+  try {
+    const { error } = (await response.json()) as { error: { code: string; message: string } }
+    if (typeof error.code === 'string') {
+      return new ApiError(error.code, response.status, error.message)
+    }
+  } catch {
+    // Not the server's error body.
+  }
+  return new ApiError('http_error', response.status, `The request failed (${response.status})`)
+}
+
+/** Call the API. `path` starts with /api/. A 204 gives undefined. Throws ApiError. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  // With this header, Access answers 401 in place of a redirect, where that is enabled.
+  const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' }
+  if (profileId.value !== null) headers['X-Fig-Profile'] = String(profileId.value)
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json'
+
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: init.method ?? 'GET',
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      redirect: 'manual',
+    })
+  } catch {
+    throw new ApiError('network', 0, 'The server cannot be reached')
+  }
+
+  // The API never redirects, so a redirect is a login page. It cannot be read.
+  if (response.type === 'opaqueredirect') throw needLogin(response.status)
+
+  // A page where JSON belongs is a login page too, unless a proxy is reporting a fault.
+  const page = response.headers.get('Content-Type')?.startsWith('text/html') ?? false
+  if (page && response.status < 500) throw needLogin(response.status)
+  if (response.status === 401) {
+    const error = await serverError(response)
+    if (error.code === 'http_error') throw needLogin(401)
+    loginNeeded.value = true
+    throw error
+  }
+
+  if (!response.ok) throw await serverError(response)
+  loginNeeded.value = false
+  if (response.status === 204) return undefined as T
+  try {
+    return (await response.json()) as T
+  } catch {
+    throw new ApiError('bad_response', response.status, 'The server sent an answer that cannot be read')
+  }
+}

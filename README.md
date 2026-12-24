@@ -61,3 +61,4 @@ One line per feature, added at the end of this table.
 
 | Feature | Description |
 |---|---|
+| Screen layouts | A tab sidebar beside the playlist on wider screens, with an edge you can drag from 1000 px, and one pane at a time on a phone |

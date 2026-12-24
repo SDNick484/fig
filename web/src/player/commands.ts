@@ -1,0 +1,61 @@
+import { signal, type Signal } from '@preact/signals'
+import { persistedSignal } from '../storage'
+
+// What panes may ask of the player, and what they may know about it, without
+// depending on it. The player itself is built on top of these.
+
+/** The saved playlist the working playlist was loaded from. */
+export interface LoadedFrom {
+  playlistId: number
+  name: string
+  revision: number
+}
+
+export interface PlayerCommands {
+  append(ids: number[]): void
+  queue(ids: number[]): void
+  playNow(ids: number[]): void
+  replace(ids: number[], from?: LoadedFrom): void
+  seek(ms: number): void
+  togglePlay(): void
+}
+
+const nothing = () => {}
+
+/** Call as commands.current.append(ids). The player replaces `current`. */
+export const commands: { current: PlayerCommands } = {
+  current: {
+    append: nothing,
+    queue: nothing,
+    playNow: nothing,
+    replace: nothing,
+    seek: nothing,
+    togglePlay: nothing,
+  },
+}
+
+export interface DeviceSettings {
+  quality: 'auto' | 'original' | 'smaller'
+  shared: boolean
+  lastPlayedAt: number | null // Unix seconds
+}
+
+function parseSettings(value: unknown): DeviceSettings | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { quality, shared, lastPlayedAt } = value as Record<string, unknown>
+  return {
+    quality: quality === 'original' || quality === 'smaller' ? quality : 'auto',
+    shared: shared === true,
+    lastPlayedAt: typeof lastPlayedAt === 'number' ? lastPlayedAt : null,
+  }
+}
+
+/** Settings of this device, kept in browser storage. Assign a new object to change one. */
+export const deviceSettings: Signal<DeviceSettings> = persistedSignal(
+  'fig.deviceSettings',
+  { quality: 'auto', shared: false, lastPlayedAt: null },
+  parseSettings,
+)
+
+/** The track the player holds, or null. Only the player writes it. */
+export const nowPlaying = signal<{ trackId: number; positionMs: number; playing: boolean } | null>(null)
