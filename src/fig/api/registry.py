@@ -21,6 +21,9 @@ ROUTERS: list[str] = [
     "fig.api.wiki:router",
     "fig.api.stream:router",
     "fig.api.library:router",
+    "fig.api.search:router",
+    "fig.api.history:router",
+    "fig.api.mcp:router",
 ]
 
 

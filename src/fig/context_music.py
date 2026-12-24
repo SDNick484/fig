@@ -22,6 +22,7 @@ _GROUP_ARTIST = (
     "CASE WHEN compilation_effective AND album_artist = ''"
     f" THEN '{VARIOUS_ARTISTS}' ELSE effective_album_artist END"
 )
+GROUP_ARTIST = _GROUP_ARTIST  # listening history groups albums the same way
 
 # "+missing_since" keeps SQLite from choosing that column's index, which would
 # read nearly the whole library.
