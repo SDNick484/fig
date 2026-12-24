@@ -62,3 +62,4 @@ One line per change, added at the end of this file.
 - Covers screen, from Settings and from Change cover: find albums without a cover, pick one found online or upload an image, go back to automatic, and look for all missing covers.
 - ListenBrainz: the server sends the plays of a listener who connected an account, from then on, and earlier ones only when asked (`/api/listenbrainz`). The settings box follows.
 - ListenBrainz settings: connect a profile with a user token, see what waits to be sent, send past plays if you wish, and disconnect.
+- Browser smoke test for the endless playlist, an uploaded cover, and the contrast of text in both themes. Fixed: the placeholder text of fields was hard to read in the dark theme.
