@@ -1,6 +1,6 @@
 # fig phase 2 design
 
-Status: proposed, 2026-12-23
+Status: approved, 2026-12-23
 Builds on: [the v1 design](spec.md). Its sections still hold unless this document
 says otherwise. Formulas and reference files are in the
 [reference survey](reference-survey.md).
@@ -98,7 +98,7 @@ Any smart playlist can be opened normally, as in v1, or played endlessly.
 
 ### 2.3 Approaches
 
-1. **The browser keeps the list and asks for more songs (proposed).** The server
+1. **The browser keeps the list and asks for more songs (chosen).** The server
    answers one question: the next N matches, leaving these out. It fits v1, where
    the browser runs the playlist, and a song change never waits for a new pick.
 2. **The server keeps the list.** It would survive a cleared browser, but v1 has no
@@ -194,7 +194,7 @@ Covers screen does not: scrolling through hundreds of albums would send them all
 
 ### 4.3 Approaches
 
-1. **Search the sources v1 already uses, plus Upload (proposed).** No keys, no new
+1. **Search the sources v1 already uses, plus Upload (chosen).** No keys, no new
    service, and Upload covers whatever is not there.
 2. **Add more sources,** as the reference players do. Most need a key or an
    account. The provider interface allows it later.
@@ -247,7 +247,7 @@ token.
 
 ### 5.3 Approaches
 
-1. **The server sends from the play history (proposed).** v1 already stores every
+1. **The server sends from the play history (chosen).** v1 already stores every
    play once, so there is nothing to lose or count twice inside fig.
 2. **The browser sends.** Simpler, but it needs the token on each device and stops
    when the page sleeps.
@@ -301,7 +301,7 @@ trusted, so this protects the emails and does not make profiles a boundary at ho
 
 ### 6.4 Approaches
 
-1. **A separate service that knows who signed in (proposed).** Claude's connectors
+1. **A separate service that knows who signed in (chosen).** Claude's connectors
    sign in with OAuth, which Access provides, and other apps by the same owner
    already work this way. Nobody handles a token.
 2. **A token for each profile.** This was the first idea. Claude's connectors
