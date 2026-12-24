@@ -41,3 +41,4 @@ One line per change, added at the end of this file.
 - The player: a bar with the moodbar, shuffle, repeat, and volume, the next song prepared ahead, lock screen controls, and a playlist and position that come back after a reload or a change of profile.
 - Playlist pane: the working playlist with chosen columns, sorting, a filter, select mode, drag to reorder and from the collection, Undo, and Save and Save as.
 - One shared plus button and menu for the Collection pane and the Music tab.
+- Tracks and albums in the Music tab can be dragged to the playlist with a mouse.

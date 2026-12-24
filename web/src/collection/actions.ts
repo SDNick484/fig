@@ -59,6 +59,11 @@ export function prepareDrag(view: View, path: readonly string[]): void {
 export function startDrag(event: DragEvent, view: View, target: Target): void {
   const known = pressed.view === view.id ? pressed.ids : undefined
   const ids = 'trackId' in target ? [target.trackId] : known?.get(JSON.stringify(target.path))
+  dragTracks(event, ids)
+}
+
+/** Puts track ids on a drag that is starting. Without ids yet, there is no drag. */
+export function dragTracks(event: DragEvent, ids: readonly number[] | null | undefined): void {
   if (!ids || !event.dataTransfer) {
     event.preventDefault()
     showToast('Still getting the tracks. Drag again in a moment.')

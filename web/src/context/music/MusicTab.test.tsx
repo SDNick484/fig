@@ -178,7 +178,8 @@ test('an album expands to its tracks, and is appended whole', async () => {
   expect(append).toHaveBeenLastCalledWith([21])
   await user.click(toggle)
   expect(within(albums).queryByText('Song 21')).not.toBeInTheDocument()
-  expect(fetch.mock.calls.filter(([url]) => url === '/api/albums/20/tracks')).toHaveLength(2)
+  // The plus button, the first press on the row (for a drag), and the opening.
+  expect(fetch.mock.calls.filter(([url]) => url === '/api/albums/20/tracks')).toHaveLength(3)
 })
 
 test('changing track quickly shows only the last one', async () => {
@@ -284,4 +285,62 @@ test('a compilation names the artist of the track', async () => {
   nowPlaying.value = { trackId: 5, positionMs: 0, playing: true }
   render(<MusicTab />)
   expect(await box('Favorite tracks by Jordan')).toBeInTheDocument()
+})
+
+const transfer = () => ({ setData: vi.fn(), effectAllowed: 'none' })
+const press = (of: Element, pointerType = 'mouse') =>
+  fireEvent.pointerDown(of, { pointerType, button: 0 })
+
+test('a track is dragged to the playlist by mouse, not by finger', async () => {
+  mockFetch(routes())
+  nowPlaying.value = { trackId: 1, positionMs: 0, playing: true }
+  render(<MusicTab />)
+  const favorites = await box('Favorite tracks by The Examples')
+  const name = within(favorites).getByText('Song 1').closest('[draggable="true"]')!
+  const data = transfer()
+  press(name, 'touch')
+  expect(fireEvent.dragStart(name, { dataTransfer: data })).toBe(false)
+  expect(data.setData).not.toHaveBeenCalled()
+  press(name)
+  expect(fireEvent.dragStart(name, { dataTransfer: data })).toBe(true)
+  expect(data.setData).toHaveBeenCalledWith('application/x-fig-tracks', '[1]')
+  expect(data.effectAllowed).toBe('copy')
+})
+
+test('a whole album is dragged once its tracks are there', async () => {
+  const answer = deferred()
+  const fetch = mockFetch(routes({ '/api/albums/20/tracks': () => answer.promise }))
+  nowPlaying.value = { trackId: 1, positionMs: 0, playing: true }
+  render(<MusicTab />)
+  const albums = await box('Other albums by The Examples')
+  const toggle = within(albums).getByRole('button', { name: /^Second Record/ })
+  const data = transfer()
+  press(toggle, 'touch')
+  expect(fireEvent.dragStart(toggle, { dataTransfer: data })).toBe(false)
+  expect(fetch.mock.calls.filter(([url]) => url === '/api/albums/20/tracks')).toHaveLength(0)
+  press(toggle)
+  expect(fireEvent.dragStart(toggle, { dataTransfer: data })).toBe(false)
+  expect(data.setData).not.toHaveBeenCalled()
+  await act(async () => {
+    answer.resolve({ tracks: [track(20), track(21)] })
+    await new Promise((done) => setTimeout(done, 0))
+  })
+  press(toggle)
+  expect(fireEvent.dragStart(toggle, { dataTransfer: data })).toBe(true)
+  expect(data.setData).toHaveBeenCalledWith('application/x-fig-tracks', '[20,21]')
+})
+
+test('the album row still opens from the keyboard', async () => {
+  mockFetch(routes({ '/api/albums/20/tracks': { tracks: [track(20)] } }))
+  nowPlaying.value = { trackId: 1, positionMs: 0, playing: true }
+  render(<MusicTab />)
+  const toggle = within(await box('Other albums by The Examples')).getByRole('button', {
+    name: /^Second Record/,
+  })
+  toggle.focus()
+  const user = userEvent.setup()
+  await user.keyboard('{Enter}')
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await user.keyboard(' ')
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
 })

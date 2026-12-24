@@ -79,3 +79,4 @@ One line per feature, added at the end of this table.
 | Library scan | Finds new, changed, and moved music at startup, every 30 minutes, and on request. A renamed folder keeps its history, and a share that goes away hides nothing |
 | Player bar | Previous, play, next, and the moodbar as the seek bar, with shuffle, repeat, volume, the lock screen controls, and your playlist and position back, paused, when you return |
 | Playlist | Play, queue, rate, and reorder songs, sort by a column, filter, and save the list, with Undo for sorting, removing, clearing, and replacing |
+| Drag from the Music tab | Drag a song or an album from the Music tab into the playlist with a mouse |
