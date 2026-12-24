@@ -28,3 +28,7 @@ One line per change, added at the end of this file.
 - Profiles and settings: choose who is listening, shared devices, and settings for streaming, the moodbar, the profile, and the library.
 - Local covers: art from the file or its folder, at `/api/covers/{trackId}`.
 - Lyrics API: synced and plain lyrics from tags, from `.lrc` and `.txt` files beside a song, and from providers.
+- Player engine: one audio element with retries, the next track held in memory, and a check of the formats the browser can play.
+- Moodbar builder: a numpy port of the reference, and decoding with ffmpeg.
+- Collection browsing API: the library grouped by up to three levels, one level at a time, with the filter.
+- Moodbar storage and jobs: `GET /api/moodbar/{trackId}` builds a moodbar in the background, uses a `.mood` file beside the track first, and a backfill job builds the rest.

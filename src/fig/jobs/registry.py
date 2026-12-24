@@ -6,6 +6,8 @@ from fig.registry import resolve
 
 HANDLERS: dict[str, str] = {
     # "example": "fig.example:run_example",
+    "moodbar": "fig.moodbar.job:run_moodbar",
+    "moodbar_backfill": "fig.moodbar.job:run_backfill",
 }
 
 
