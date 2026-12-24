@@ -23,7 +23,7 @@ from fig.tracks import track_models
 PREVIEWED = 10
 
 
-class _RuleRoute(APIRoute):
+class RuleRoute(APIRoute):
     """Answers refused rules with the usual error, and the term at fault beside it."""
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
@@ -39,7 +39,7 @@ class _RuleRoute(APIRoute):
         return answer
 
 
-router = APIRouter(route_class=_RuleRoute)
+router = APIRouter(route_class=RuleRoute)
 
 ProfileId = Annotated[int, Depends(require_profile)]
 Db = Annotated[Database, Depends(get_db)]

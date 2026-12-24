@@ -15,6 +15,9 @@ def _default_hosts() -> list[str]:
     return ["localhost", "127.0.0.1"]
 
 
+_SHORTEST_SECRET = 32
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Settings:
     music_dir: Path = Path("/music")
@@ -26,9 +29,15 @@ class Settings:
     wiki_language: str = "en"
     access_team_domain: str | None = None
     access_audience: str | None = None
+    # Shared with the MCP service. Without it, fig does not have the route that service uses.
+    mcp_secret: str | None = field(default=None, repr=False)
     web_dir: Path | None = field(default_factory=_checkout_web_dir)
     # Not an environment variable. Tests turn it off, and jobs then wait in the queue.
     run_worker: bool = True
+
+    def __post_init__(self) -> None:
+        if self.mcp_secret is not None and len(self.mcp_secret) < _SHORTEST_SECRET:
+            raise ValueError(f"FIG_MCP_SECRET must be at least {_SHORTEST_SECRET} characters")
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -74,5 +83,6 @@ class Settings:
             wiki_language=values.get("FIG_WIKI_LANGUAGE", defaults.wiki_language),
             access_team_domain=values.get("FIG_ACCESS_TEAM_DOMAIN"),
             access_audience=values.get("FIG_ACCESS_AUDIENCE"),
+            mcp_secret=values.get("FIG_MCP_SECRET"),
             web_dir=Path(values["FIG_WEB_DIR"]) if "FIG_WEB_DIR" in values else defaults.web_dir,
         )

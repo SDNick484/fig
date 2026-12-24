@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from fig import __version__
+from fig.api import mcp
 from fig.api.registry import load_routers
 from fig.config import Settings
 from fig.db import Database, migrate
@@ -65,7 +66,9 @@ def create_app(settings: Settings) -> FastAPI:
     install_error_handlers(app)
     install_security(app, settings)
     for router in load_routers():
-        app.include_router(router)
+        # The MCP service's route is there only when there is a secret to ask it with.
+        if router is not mcp.router or settings.mcp_secret is not None:
+            app.include_router(router)
     app.router.default = Frontend(settings.web_dir, app.router.default)
     return app
 

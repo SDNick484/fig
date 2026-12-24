@@ -54,6 +54,7 @@ check for those too.
 | `FIG_WIKI_LANGUAGE` | `en` | Wikipedia language |
 | `FIG_ACCESS_TEAM_DOMAIN` | unset | Cloudflare Access team domain, as a plain host name such as `<team>.cloudflareaccess.com`. Set it together with the audience |
 | `FIG_ACCESS_AUDIENCE` | unset | Audience (AUD) tag of the Cloudflare Access application. Without both, requests from a tunnel are refused |
+| `FIG_MCP_SECRET` | unset | A secret of 32 characters or more, shared with the MCP service. Without it, fig does not have the route that service uses |
 | `FIG_WEB_DIR` | `web/dist` in a checkout | The built frontend |
 
 ## License
