@@ -35,6 +35,11 @@ export function server(people: Profile[], handle: Handler = () => undefined, sug
   const calls: Call[] = []
   let list = [...people]
   vi.stubGlobal('fetch', (path: string, init: RequestInit = {}) => {
+    // The rest of the app around these screens, which no test here is about.
+    if (path === '/api/context/home') {
+      return Promise.resolve(json({ recent: [], newest: [], favorites: [] }))
+    }
+    if (path === '/api/device/state') return Promise.resolve(json(null))
     const call: Call = {
       method: init.method ?? 'GET',
       path,
