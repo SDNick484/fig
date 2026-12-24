@@ -11,6 +11,7 @@ HANDLERS: dict[str, str] = {
     "cover": "fig.covers.fetch_job:run",
     "scan": "fig.library.scanner:run_scan",
     "cover_check": "fig.covers.albums:run_check",
+    "listenbrainz": "fig.listenbrainz.job:run",
 }
 
 

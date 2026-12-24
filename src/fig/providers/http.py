@@ -34,7 +34,7 @@ PATIENT_WAIT = 60.0  # the same, for work that lets others go first
 RETRY_SECONDS = 60.0
 MAX_RETRY_SECONDS = 24 * 3600.0
 # Seconds between requests to a host, whichever provider asks.
-HOST_INTERVALS: dict[str, float] = {"musicbrainz.org": 1.0}
+HOST_INTERVALS: dict[str, float] = {"musicbrainz.org": 1.0, "api.listenbrainz.org": 1.0}
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 _NAMES = ("next", "blocked")  # the fields of _Times
@@ -351,3 +351,70 @@ class ProviderHttp:
             return httpx.Response(status, headers=kept, content=bytes(body), request=request)
         finally:
             response.close()
+
+    def send(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        content: bytes = b"",
+        timeout: httpx.Timeout = TIMEOUT,
+    ) -> httpx.Response:
+        """One request that may carry a credential. Returns the answer, whatever its status.
+
+        A redirect is not followed, so nothing goes to another host. Without an answer it
+        raises Unavailable, which holds nothing of the original error: its text may quote a
+        header. A body that breaks off, or is large, is left out, and the status stands.
+        """
+        if not self._enabled:
+            raise Unavailable("providers are turned off")
+        target = httpx.URL(url)
+        if target.scheme != "https":
+            raise Unavailable("not a plain https URL")
+        host = f"host:{target.host}"
+        self._limits.wait(
+            {host: HOST_INTERVALS.get(target.host, 0.0), self._key: self._min_interval}
+        )
+        _quiet.on = True
+        try:
+            request = httpx.Request(
+                method,
+                target,
+                headers={"User-Agent": USER_AGENT, **headers},
+                content=content,
+                extensions={"timeout": timeout.as_dict()},
+            )
+            response = self._transport.handle_request(request)
+            response.request = request
+            try:
+                body = _small_body(response)
+            finally:
+                response.close()
+            # The body is decoded, so its encoding and length are no longer true.
+            kept = [
+                (name, value)
+                for name, value in response.headers.items()
+                if name not in ("content-encoding", "content-length", "transfer-encoding")
+            ]
+            return httpx.Response(response.status_code, headers=kept, content=body)
+        except Unavailable:
+            raise
+        except Exception as error:
+            problem = type(error).__name__
+        finally:
+            _quiet.on = False
+        raise Unavailable(problem)  # out here, so that it does not refer to the error
+
+
+def _small_body(response: httpx.Response) -> bytes:
+    """The body, or nothing if it breaks off, is too slow, or is over 64 KiB."""
+    body = bytearray()
+    deadline = time.monotonic() + MAX_SECONDS
+    try:
+        for chunk in response.iter_bytes():
+            body += chunk
+            if len(body) > 64 * 1024 or time.monotonic() > deadline:
+                return b""
+    except httpx.HTTPError:
+        return b""
+    return bytes(body)
