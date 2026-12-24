@@ -146,6 +146,11 @@ folder that can be read counts as `ok`, so look at `ls /music` too.
 **Never expose fig to the internet by port forwarding.** For access away from
 home, see [remote access](remote-access.md).
 
+## Claude (MCP)
+
+To ask Claude about your library and your plays, fig has a second container,
+`fig-mcp`. It is off unless you turn it on: see [Claude and fig](mcp.md).
+
 ## Updating
 
 Make a [backup](backup.md) first. Then, in the `deploy` folder:
@@ -159,7 +164,8 @@ curl -s http://127.0.0.1:8080/api/health           # the new version
 ```
 
 `fig.env` is not tracked, so it stays. Compare it with `fig.env.example` for new
-settings. Database changes apply at startup, after fig copies the database to
+settings. With `COMPOSE_PROFILES=mcp`, the same commands update the
+[MCP service](mcp.md) too, to the same version. Database changes apply at startup, after fig copies the database to
 `/data/fig.db.bak`. To go back to an older version, check out its tag and
 [restore](backup.md#restore) the backup you made: do not assume an older version
 can read a newer database.

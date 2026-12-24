@@ -28,6 +28,11 @@ playlists, and says how many there are.
 - No tool has an argument that names a profile.
 - There is no way to run it without sign-in.
 
+## Running it
+
+`mcp/Dockerfile` makes the image `fig-mcp`, which the compose file in `deploy/` runs when
+its profile `mcp` is on. [docs/mcp.md](../docs/mcp.md) is the guide.
+
 ## Settings
 
 Environment variables. The first four are required, and the service does not start

@@ -64,3 +64,11 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$image:$version"
           docker push "$image:latest"
+          docker build --platform linux/amd64 -f mcp/Dockerfile \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$version" \
+            --label "org.opencontainers.image.licenses=GPL-3.0-or-later" \
+            -t "$image-mcp:$version" -t "$image-mcp:latest" .
+          docker push "$image-mcp:$version"
+          docker push "$image-mcp:latest"

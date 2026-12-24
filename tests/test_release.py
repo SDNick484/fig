@@ -18,6 +18,8 @@ from fig.config import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST_ONLY = {"FIG_BIND_ADDRESS", "FIG_HOST_MUSIC", "FIG_HOST_DATA"}
+# Read by the compose file for the MCP service, and not by fig.
+MCP_ONLY = {"FIG_MCP_AUDIENCE", "FIG_MCP_HOST", "FIG_MCP_PORT", "FIG_MCP_WRITES"}
 
 
 def read(name: str) -> str:
@@ -143,7 +145,7 @@ def test_the_example_env_file_is_usable() -> None:
     values = dict(line.split("=", 1) for line in lines if line.startswith("FIG_"))
     named = set(re.findall(r"^#?\s?(FIG_[A-Z_]+)=", read("deploy/fig.env.example"), re.MULTILINE))
     settings = {f"FIG_{field.name.upper()}" for field in dataclasses.fields(Settings)}
-    assert named <= settings | HOST_ONLY
+    assert named <= settings | HOST_ONLY | MCP_ONLY
     assert HOST_ONLY | {"FIG_ALLOWED_HOSTS"} <= set(values)
     hosts = Settings.from_env(values).allowed_hosts
     assert {"localhost", "127.0.0.1", "fig.example.com"} <= set(hosts)
@@ -251,7 +253,109 @@ def test_remote_access_links_the_terms() -> None:
     assert "port forward" in remote
 
 
-@pytest.mark.parametrize("name", ["install", "remote-access", "backup"])
+@pytest.mark.parametrize("name", ["install", "remote-access", "backup", "mcp"])
 def test_docs_are_for_openrc_and_plain_punctuation(name: str) -> None:
     text = read(f"docs/{name}.md")
     assert not re.search(r"systemctl|systemd|\bnano\b|\bapt\b|apt-get|[\u2013\u2014]", text)
+
+
+def service(compose: str, name: str) -> str:
+    """The text of one service in the compose file."""
+    match = re.search(rf"^  {name}:\n((?:    .*\n|\n)+)", compose, re.MULTILINE)
+    assert match, f"no service {name}"
+    return match[1]
+
+
+def test_compose_runs_the_mcp_service_only_on_request_and_locked_down() -> None:
+    compose = read("deploy/compose.yaml")
+    mcp = service(compose, "fig-mcp")
+    for line in (
+        "profiles: [mcp]\n",
+        f"image: ghcr.io/sdnick484/fig-mcp:{__version__}\n",
+        "mem_limit: 128m\n",
+        "read_only: true\n",
+        "cap_drop: [ALL]\n",
+        'security_opt: ["no-new-privileges:true"]\n',
+        "restart: unless-stopped\n",
+        "init: true\n",
+        'max-size: "10m"\n',
+        'max-file: "3"\n',
+        "FIG_URL: http://fig:8080\n",
+        'FIG_MCP_SECRET: "${FIG_MCP_SECRET:-}"\n',
+        'CF_ACCESS_AUD: "${FIG_MCP_AUDIENCE:-}"\n',
+        '- "127.0.0.1:${FIG_MCP_PORT:-8081}:8081"\n',
+    ):
+        assert line in mcp, line
+    # No volume, no settings file with everything in it, and no network but the project's own,
+    # which only fig shares. So fig itself is as it was.
+    assert not re.search(r"^ {4}(volumes|env_file|networks|network_mode|extra_hosts):", mcp, re.M)
+    assert "profiles:" not in service(compose, "fig")
+    assert "networks:" not in compose
+    # Fig's own audience is never given to the service: its application is another one.
+    assert "FIG_ACCESS_AUDIENCE" not in mcp
+
+
+def test_the_mcp_image_is_pinned_unprivileged_and_checked() -> None:
+    main, mcp = read("Dockerfile"), read("mcp/Dockerfile")
+    base = re.search(r"^FROM (python:\S+)$", main, re.MULTILINE)
+    assert base and f"FROM {base[1]}\n" in mcp
+    assert "--only-binary=:all: -r requirements.lock" in mcp
+    assert "COPY mcp/requirements.lock ./\n" in mcp
+    assert "adduser -D -H -u 10001" in mcp
+    assert "\nUSER fig\n" in mcp
+    assert "HEALTHCHECK" in mcp and "/healthz" in mcp
+    assert 'CMD ["python", "-m", "fig_mcp.http"]' in mcp
+    allowed = read(".dockerignore").splitlines()
+    for source in re.findall(r"^COPY (mcp/.+) \S+$", mcp, re.MULTILINE):
+        for path in source.split():
+            assert f"!{path.rstrip('/')}" in allowed, path
+
+
+def test_the_example_env_file_leaves_the_mcp_service_off() -> None:
+    example = read("deploy/fig.env.example")
+    assert "\nFIG_MCP_SECRET=\n" in example
+    assert "\n# COMPOSE_PROFILES=mcp\n" in example
+    assert not re.search(r"^COMPOSE_PROFILES", example, re.MULTILINE)
+
+
+def test_ci_starts_the_mcp_service_beside_fig() -> None:
+    ci = read(".github/workflows/ci.yml")
+    assert "docker build -f mcp/Dockerfile -t fig-mcp:ci ." in job(ci, "image")
+    script = run_script(ci, "Start the MCP service beside it")
+    for part in ("COMPOSE_PROFILES=mcp", "--wait", "/healthz", "/mcp", "403", "/api/mcp/profile"):
+        assert part in script, part
+    assert "openssl rand -hex 32" in script
+
+
+def test_release_publishes_the_mcp_image_with_the_same_version() -> None:
+    publish = run_script(read(".github/workflows/release.yml"), "Build and push")
+    assert "-f mcp/Dockerfile \\\n" in publish
+    assert '-t "$image-mcp:$version" -t "$image-mcp:latest" .' in publish
+    for tag in ("$version", "latest"):
+        assert f'docker push "$image-mcp:{tag}"' in publish
+
+
+def test_the_mcp_guide_covers_setup_sign_in_and_removal() -> None:
+    guide = read("docs/mcp.md")
+    for part in (
+        "openssl rand -hex 32",
+        "Managed OAuth",
+        "https://claude.ai/api/mcp/auth_callback",
+        "https://fig-mcp.example.com/mcp",
+        "FIG_ALLOWED_HOSTS",
+        "Email for remote sign-in",
+        "COMPOSE_PROFILES=mcp",
+        "FIG_MCP_WRITES=playlists",
+        "Application Audience",
+        "docker compose --profile mcp rm",
+        "remote-access.md#the-mcp-service",
+        "https://developers.cloudflare.com/cloudflare-one/access-controls/applications/"
+        "http-apps/managed-oauth/",
+        "https://claude.com/docs/connectors/custom/add-unlisted",
+    ):
+        assert part in guide, part
+    remote = read("docs/remote-access.md")
+    assert "## The MCP service\n" in remote
+    for part in ("http://127.0.0.1:8081", "http://fig-mcp:8081", "docker network connect"):
+        assert part in remote, part
+    assert "(mcp.md)" in read("docs/install.md")
