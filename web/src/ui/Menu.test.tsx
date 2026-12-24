@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/preact'
+import { fireEvent, render, screen } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { Menu } from './Menu'
@@ -75,5 +75,40 @@ test('runs the chosen item and closes', async () => {
   await user.click(screen.getByRole('menuitem', { name: 'Remove' }))
   expect(chosen).toHaveBeenCalledExactlyOnceWith('remove')
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  expect(button).toHaveFocus()
+})
+
+test('stars in the menu rate, and a tap on them closes it', async () => {
+  const user = userEvent.setup()
+  const rate = vi.fn()
+  render(
+    <Menu
+      label="Actions for Song"
+      items={[
+        { label: 'Queue', onSelect: () => {} },
+        { label: 'Rate', rating: 6, onRate: rate },
+        { label: 'Remove', onSelect: () => {} },
+      ]}
+    />,
+  )
+  const button = screen.getByRole('button', { name: 'Actions for Song' })
+  await user.click(button)
+  await user.keyboard('{ArrowDown}')
+  const slider = screen.getByRole('slider', { name: 'Rate' })
+  expect(slider).toHaveFocus()
+  expect(slider).toHaveAttribute('aria-valuetext', '3 of 5 stars')
+  await user.keyboard('{ArrowRight}')
+  expect(rate).toHaveBeenLastCalledWith(7)
+  await user.keyboard('{ArrowDown}')
+  expect(screen.getByRole('menuitem', { name: 'Remove' })).toHaveFocus()
+  await user.keyboard('{ArrowUp}{Enter}')
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+  await user.click(button)
+  const stars = screen.getByRole('slider', { name: 'Rate' })
+  vi.spyOn(stars, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 160 } as DOMRect)
+  fireEvent.click(stars, { clientX: 159, detail: 1 })
+  expect(rate).toHaveBeenLastCalledWith(10)
+  await vi.waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
   expect(button).toHaveFocus()
 })

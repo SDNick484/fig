@@ -71,4 +71,5 @@ One line per change, added at the end of this file. The oldest release comes fir
 
 ## Unreleased
 
+- Rating in the playlist: tap a star of a row, or the stars that are now in its three-dot menu. A tap no longer has to go through a separate bar.
 - Install guide: what to do when Docker in an LXC container cannot set memory limits.

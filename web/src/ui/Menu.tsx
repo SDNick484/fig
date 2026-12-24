@@ -1,12 +1,24 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { MoreIcon } from './icons'
+import { Stars } from './Stars'
 
-export interface MenuItem {
+export interface MenuAction {
   label: string
   onSelect: () => void
   disabled?: boolean
 }
+
+/** Stars in the menu itself. A tap on them closes it, and the left and right keys do not. */
+export interface MenuRating {
+  label: string
+  rating: number | null
+  onRate: (rating: number | null) => void
+}
+
+export type MenuItem = MenuAction | MenuRating
+
+const FOCUSABLE = '[role="menuitem"]:not(:disabled), [role="slider"]'
 
 export interface MenuProps {
   /** The accessible name of the button and of its menu. */
@@ -39,7 +51,7 @@ export function Menu(props: MenuProps) {
   const open = position !== null
 
   const enabled = () =>
-    Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])
+    Array.from(menu.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
 
   useLayoutEffect(() => {
     if (open) enabled()[0]?.focus()
@@ -64,6 +76,11 @@ export function Menu(props: MenuProps) {
     }
     const items = enabled()
     const at = items.indexOf(document.activeElement as HTMLElement)
+    if (event.key === 'Enter' && items[at]?.getAttribute('role') === 'slider') {
+      event.preventDefault()
+      close()
+      return
+    }
     const to: Record<string, number> = {
       ArrowDown: (at + 1) % items.length,
       ArrowUp: (at <= 0 ? items.length : at) - 1,
@@ -102,22 +119,38 @@ export function Menu(props: MenuProps) {
           {/* Takes the outside tap, so that it closes the menu and does nothing else. */}
           <div class="fig-menu-backdrop" data-testid="menu-backdrop" onClick={close} />
           <div ref={menu} class="fig-menu" role="menu" aria-label={props.label} style={position}>
-            {props.items.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                disabled={item.disabled}
-                onClick={() => {
-                  // Close first, so that whatever the item opens can take the focus.
-                  close()
-                  item.onSelect()
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+            {props.items.map((item) =>
+              'onRate' in item ? (
+                <div key={item.label} class="fig-menu-rating" role="none">
+                  <span aria-hidden="true">{item.label}</span>
+                  <Stars
+                    inline
+                    tabIndex={-1}
+                    label={item.label}
+                    value={item.rating}
+                    onChange={(rating, by) => {
+                      if (by === 'tap') close()
+                      item.onRate(rating)
+                    }}
+                  />
+                </div>
+              ) : (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  disabled={item.disabled}
+                  onClick={() => {
+                    // Close first, so that whatever the item opens can take the focus.
+                    close()
+                    item.onSelect()
+                  }}
+                >
+                  {item.label}
+                </button>
+              ),
+            )}
           </div>
         </>
       )}

@@ -16,6 +16,8 @@ export interface Cell {
   track: Track
   stats: TrackStats
   moodbarStyle: MoodbarStyle
+  /** Missing while a tap on the row means something else. */
+  rate?: (rating: number | null) => void
 }
 
 export interface Column {
@@ -53,7 +55,16 @@ export const COLUMNS: readonly Column[] = [
   },
   {
     id: 'rating', label: 'Rating', width: '82px', sort: 'rating',
-    cell: ({ stats }) => <Stars value={stats.rating} />,
+    // Out of the tab order, which would get a stop for each row. The row's menu has the stars too.
+    cell: ({ track, stats, rate }) => (
+      <Stars
+        inline
+        tabIndex={null}
+        label={`Rating of ${track.title || 'this track'}`}
+        value={stats.rating}
+        onChange={rate}
+      />
+    ),
   },
   {
     id: 'length', label: 'Length', width: '52px', sort: 'length', numeric: true,

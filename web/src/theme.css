@@ -500,6 +500,15 @@ h3 {
   cursor: default;
 }
 
+.fig-menu-rating {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  min-height: var(--touch);
+  padding: 0 15px;
+}
+
 .fig-stars {
   display: inline-flex;
   flex: none;
@@ -563,6 +572,15 @@ h3 {
 
 .fig-current .fig-stars .fig-star-fill .fig-icon {
   fill: var(--on-bar);
+}
+
+/* A menu opened from the current row has its own ground. */
+.fig-menu.fig-menu .fig-stars .fig-icon {
+  stroke: var(--star-edge);
+}
+
+.fig-menu.fig-menu .fig-stars .fig-star-fill .fig-icon {
+  fill: var(--star);
 }
 
 .fig-virtual {

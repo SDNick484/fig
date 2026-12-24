@@ -126,6 +126,20 @@
   vertical-align: middle;
 }
 
+/* As small as the column, but as tall as the row, so that a finger finds them. */
+.fig-playlist-row > span > .fig-stars[data-editable] > span {
+  width: 16px;
+}
+
+.fig-playlist-row > span > .fig-stars[data-editable] .fig-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.fig-playlist-row > span > .fig-stars[data-editable] .fig-star-fill {
+  height: 16px;
+}
+
 .fig-playlist-lines > span {
   display: block;
   overflow: hidden;

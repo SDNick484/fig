@@ -145,6 +145,7 @@ Nothing may depend on hover or right-click. Targets are at least 40 px high.
 |---|---|---|
 | Play a playlist row | Tap | Double-click, or Enter |
 | Row actions: queue, stop after, rate, move, remove | Three-dot button | Same, or right-click |
+| Rate a playlist row | Tap a star in the Rating column, or in the three-dot menu | Same, and in half stars |
 | Select several rows | "Select" in the menu, then tap | Ctrl or Shift and click |
 | Reorder | Drag by a handle in select mode | Drag the row |
 | Add from the collection | Tap to open, plus button to append | Double-click appends, or drag |
