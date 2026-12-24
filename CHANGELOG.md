@@ -6,3 +6,4 @@ One line per change, added at the end of this file.
 - Library and profile tables, and `GET /api/tracks`.
 - Working playlist and play order: queue, stop-after, repeat, shuffle, sorting, and undo, as pure functions for the player.
 - Frontend shell: the layouts for desktop, tablet, and phone, the API client, and the shared lists, menus, stars, and messages.
+- Saved playlists API, and a server copy of each device's working state.
