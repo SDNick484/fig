@@ -26,6 +26,7 @@ from fig.jobs.queue import JobQueue
 from fig.jobs.registry import load_handlers
 from fig.jobs.worker import JobContext, RetryLater
 from fig.library.after_scan import AFTER_SCAN
+from fig.locks import exclusive
 from tests.covers.images import BLUE, GREEN, picture
 from tests.factories import make_track
 
@@ -283,6 +284,17 @@ def test_unknown_tracks_and_bad_images(
         reply = client.put(f"/api/albums/{track}/cover", content=data)
         assert (reply.status_code, reply.json()["error"]["code"]) == (400, "bad_image")
     assert not (settings.data_dir / "chosen-covers").exists()
+
+
+def test_an_upload_while_other_images_are_decoded(
+    client: TestClient, db: Database, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    track = song(db, settings.music_dir, "a/1.flac")
+    monkeypatch.setattr("fig.covers.store.DECODE_WAIT", 0.0)
+    with exclusive(settings.data_dir / "locks" / "decoding.lock", 1.0):
+        reply = client.put(f"/api/albums/{track}/cover", content=ONE)
+    assert (reply.status_code, reply.json()["error"]["code"]) == (503, "busy")
+    assert client.put(f"/api/albums/{track}/cover", content=ONE).json() == {"hash": HASH}
 
 
 def test_an_upload_over_30_mb_is_refused_while_it_is_read(

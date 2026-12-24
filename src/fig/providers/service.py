@@ -1,9 +1,15 @@
 """Ask the providers of a kind, through the cache.
 
 Routes use request.app.state.providers. A process without a request, such as the job
-worker, makes its own with ProviderService(db, settings). Rate limits, back-off, and
-lookups in flight are shared by every service in a process, so making one per job is
-safe. They are not shared between processes and are forgotten on restart.
+worker, makes its own with ProviderService(db, settings), so making one per job is safe.
+
+Rate limits and back-off are shared by every service with the same data folder, also in
+another process, and are kept over a restart of fig. Lookups in flight are shared only
+within a process.
+
+With patient=True, requests let those of other services go first and wait longer for
+their turn: up to a minute for each request. That is for background work, not for a
+route.
 
 Both `lookup` and ProviderHttp block, so call them from `def` routes or job handlers,
 never from `async def`.
@@ -15,6 +21,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, cast
 
 import httpx
@@ -47,15 +54,23 @@ class Flight:
 
 
 class Shared:
-    """What every service in a process has in common."""
+    """What the services with one data folder have in common in this process."""
 
     def __init__(self, limits: Limits | None = None) -> None:
         self.limits = limits or Limits()
         self.lock = threading.Lock()
-        self.flights: dict[tuple[str, str, str], Flight] = {}
+        self.flights: dict[tuple[str, str, str, bool], Flight] = {}
 
 
-_PROCESS = Shared()
+_shared_lock = threading.Lock()
+_shared: dict[Path, Shared] = {}  # by data folder
+
+
+def _shared_for(data_dir: Path) -> Shared:
+    with _shared_lock:
+        if data_dir not in _shared:
+            _shared[data_dir] = Shared(Limits(file=data_dir / "locks" / "limits.json"))
+        return _shared[data_dir]
 
 
 class ProviderService:
@@ -69,6 +84,7 @@ class ProviderService:
         resolve: Resolve = socket.getaddrinfo,
         shared: Shared | None = None,
         now: Callable[[], float] = time.time,
+        patient: bool = False,
     ) -> None:
         if providers is None:
             providers = cast("list[Provider[Any]]", load_providers())
@@ -77,8 +93,9 @@ class ProviderService:
         self._database = str(db.path)
         self._cache = ProviderCache(db, now)
         self._transport = PublicOnlyTransport(transport or network_transport(), resolve)
-        self._shared = shared or _PROCESS
+        self._shared = shared or _shared_for(settings.data_dir)
         self._now = now
+        self._patient = patient
 
     def http(self, name: str, min_interval: float = 0.0) -> ProviderHttp:
         """For a request outside `lookup`, such as a thumbnail, under the same rules.
@@ -92,6 +109,7 @@ class ProviderService:
             min_interval,
             enabled=self._settings.providers_enabled,
             now=self._now,
+            patient=self._patient,
         )
 
     def lookup(self, kind: str, query: TrackQuery) -> Result[Any]:
@@ -124,7 +142,8 @@ class ProviderService:
         if not self._settings.providers_enabled:
             return NotFound()
 
-        flight_key = (self._database, provider.name, key)
+        # Someone who is searching must not wait for a patient lookup.
+        flight_key = (self._database, provider.name, key, self._patient)
         with self._shared.lock:
             flight = self._shared.flights.get(flight_key)
             leading = flight is None

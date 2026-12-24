@@ -10,9 +10,11 @@ from mutagen.id3 import APIC, ID3
 from PIL import Image
 
 from fig.covers import local
+from fig.covers import store as store_module
 from fig.covers.local import cover_for, set_cover
 from fig.covers.store import MOST_BYTES, CoverStore
 from fig.db import Database
+from fig.locks import exclusive
 from tests.covers.images import BLUE, GREEN, RED, picture
 from tests.factories import make_track
 
@@ -349,3 +351,26 @@ def test_a_cover_set_before_any_look_gives_way_to_a_local_one(
 
 def test_an_unknown_track_has_no_cover(conn: sqlite3.Connection, store: CoverStore) -> None:
     assert cover_for(conn, store, 999) is None
+
+
+@pytest.mark.parametrize("embedded", [True, False], ids=["embedded", "folder"])
+def test_nothing_is_concluded_while_another_process_decodes(
+    conn: sqlite3.Connection,
+    store: CoverStore,
+    library: Path,
+    music: Path,
+    reads: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    embedded: bool,
+) -> None:
+    if embedded:
+        track = add_embedded(conn, library, music, "a/1.mp3", picture(RED))
+    else:
+        track = add(conn, music, "a/1.mp3")
+        put(music, "a/cover.png", picture(RED))
+        put(music, "a/other.png", picture(BLUE))
+    monkeypatch.setattr(store_module, "DECODE_WAIT", 0.02)
+    with exclusive(store._decoding, 0):
+        assert cover_for(conn, store, track) is None
+    assert len(reads) == 1  # the other image would have to wait as well
+    assert color(store, cover_for(conn, store, track)) == RED

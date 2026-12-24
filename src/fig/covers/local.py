@@ -22,6 +22,7 @@ from pathlib import Path, PurePosixPath
 from fig.context_music import _GROUP_ARTIST
 from fig.covers.store import MOST_BYTES, BadImage, CoverStore
 from fig.library.tags import UnreadableFile, read_embedded_cover
+from fig.locks import Busy
 
 log = logging.getLogger(__name__)
 
@@ -115,6 +116,8 @@ def _folder_cover(conn: sqlite3.Connection, store: CoverStore, folder: _Folder) 
                 break
             except BadImage as error:
                 log.warning("unusable folder image in %r: %s", folder.directory, error)
+            except Busy as error:  # and so would the next image be
+                raise _Unavailable from error
             except FileNotFoundError:
                 failed = True
             except OSError:
@@ -151,6 +154,8 @@ def _embedded_cover(store: CoverStore, root: Path, path: str) -> str | None:
     except BadImage as error:
         log.warning("unusable embedded cover: %s", error)
         return None
+    except Busy as error:
+        raise _Unavailable from error
 
 
 def _record(
