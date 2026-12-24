@@ -1,9 +1,10 @@
 # fig
 
 A self-hosted web music player with the Amarok 1.4 way of listening. The design
-is in `docs/spec.md`, formulas and constants are in `docs/reference-survey.md`,
-and the tasks are in `docs/plans/fig-v1.md`. The plan's "Shared contracts" bind
-both sides of the API.
+is in `docs/spec.md` and `docs/spec-phase-2.md`, formulas and constants are in
+`docs/reference-survey.md`, and the tasks are in `docs/plans/fig-v1.md` and
+`docs/plans/fig-phase-2.md`. The plans' "Shared contracts" bind both sides of the
+API.
 
 `make setup` once, then `make -j check` is the whole gate.
 
