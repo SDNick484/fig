@@ -407,7 +407,7 @@ function Pane() {
           </button>
         </div>
       )}
-      <footer class="fig-playlist-footer">
+      <footer class="fig-playlist-footer" data-below-toast>
         {layoutKind.value === 'phone' && <PlayModes />}
         <span>{counted(rows.length)}</span>
         <span>{duration(total)}</span>

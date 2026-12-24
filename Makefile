@@ -8,7 +8,7 @@ INSTALL = $(if $(UV),$(UV) pip install --python $(PY),$(PY) -m pip install)
 PYTEST_WORKERS ?= auto
 
 .PHONY: check check-py check-web ruff mypy pytest private eslint tsc vitest web-build \
-	setup setup-py setup-web format lock run dev-web
+	smoke setup setup-py setup-web setup-smoke format lock run dev-web
 
 check: check-py check-web
 
@@ -41,6 +41,11 @@ vitest:
 web-build:
 	cd web && npm run -s build
 
+# The whole app in Chromium and WebKit. Not part of `check`, which needs no browser.
+# `make smoke SMOKE_ARGS="--project='chromium*'"` runs only some of it.
+smoke: web-build
+	cd web && npx --no-install playwright test -c e2e/playwright.config.ts $(SMOKE_ARGS)
+
 setup: setup-py setup-web
 
 setup-py:
@@ -49,6 +54,11 @@ setup-py:
 
 setup-web:
 	cd web && npm ci
+
+# Playwright's own browsers. With SMOKE_DEPS=--with-deps, on Debian and Ubuntu only, also the
+# system packages they need, through sudo.
+setup-smoke:
+	cd web && npx --no-install playwright install $(SMOKE_DEPS) --only-shell chromium webkit
 
 format:
 	$(PY) -m ruff check --fix .

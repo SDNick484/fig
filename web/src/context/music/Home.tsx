@@ -1,5 +1,6 @@
 import { api } from '../../api/client'
 import type { AlbumRef, Track } from '../../api/types'
+import { libraryChanged } from '../../collection/store'
 import { noteStats, statsMark } from '../../stats/ratings'
 import { Albums } from './Albums'
 import { Favorites } from './Favorites'
@@ -15,7 +16,8 @@ interface HomeContext {
 
 /** What the tab shows with nothing playing. */
 export function Home() {
-  const home = useResource('home', statsChanged.value, async () => {
+  const version = statsChanged.value + libraryChanged.value
+  const home = useResource('home', version, async () => {
     const mark = statsMark()
     const answer = await api<HomeContext>('/api/context/home')
     noteStats(answer.recent, mark)

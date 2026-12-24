@@ -8,7 +8,7 @@ import { sidebarTabs } from '../sidebar/registry'
 import { dismissToast, Toaster } from '../ui/Toast'
 import { DRAG_TYPE } from './actions'
 import { CollectionPane } from './CollectionPane'
-import { grouping, resetCollection, type CollectionNode } from './store'
+import { grouping, libraryChanged, resetCollection, type CollectionNode } from './store'
 
 const node = (key: string, label: string, more: Partial<CollectionNode> = {}): CollectionNode => ({
   key,
@@ -578,6 +578,7 @@ async function showScanned(answer: Answer = scanned(100)) {
 
 test('a scan that finished since the tree was loaded loads it again, where it was', async () => {
   await showScanned()
+  const before = libraryChanged.value
   fireEvent.click(open('Alex Rivers'))
   await find('Low Tide k-alex')
   const list = screen.getByRole('list', { name: 'Collection tree' })
@@ -587,6 +588,7 @@ test('a scan that finished since the tree was loaded loads it again, where it wa
   await tick(61_000)
   expect(await find('Sam Reed')).toBeInTheDocument()
   expect(open('Alex Rivers')).toHaveAttribute('aria-expanded', 'true')
+  expect(libraryChanged.value).toBe(before + 1)
   expect(open('Low Tide k-alex')).toBeInTheDocument()
   expect(screen.getByRole('list', { name: 'Collection tree' })).toBe(list)
   expect(list.scrollTop).toBe(30)

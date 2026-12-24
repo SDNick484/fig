@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Write a small music library of short tones, for tests and local development.
 
-Usage: make_fixtures.py folder
+Usage: make_fixtures.py [--smoke] folder
 
 FIXTURES says what each file holds. A file with a special property names it in
 `features`: untagged, cover (with lyrics), musicbrainz, compilation, lrc, mood.
+--smoke adds the songs in SMOKE, for the browser smoke test.
 """
 
 import io
@@ -15,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import mutagen
+from mutagen.aiff import AIFF
 from mutagen.id3 import APIC, ID3, TALB, TCON, TDRC, TIT2, TPE1, TPE2, TRCK, USLT
 from mutagen.wave import WAVE
 from PIL import Image, ImageDraw
@@ -23,7 +25,7 @@ from PIL import Image, ImageDraw
 @dataclass(frozen=True)
 class Fixture:
     path: str
-    codec: str  # as fig names it: mp3, aac, alac, flac, vorbis, opus, or wav
+    codec: str  # as fig names it: mp3, aac, alac, flac, vorbis, opus, wav, or aiff
     seconds: float
     sample_rate: int = 44100
     title: str = ""
@@ -105,6 +107,22 @@ FIXTURES: list[Fixture] = [
     Fixture("Loose/untagged.mp3", "mp3", 1.0, features=frozenset({"untagged"})),
 ]  # fmt: skip
 
+# The first and the last song are long enough to do something while they play, and the browser
+# gets them as they are. The middle one ends soon, and is always converted, because fig asks no
+# browser about AIFF. All are under 31 seconds, so each counts as played when it ends.
+SMOKE: list[Fixture] = _album(
+    "Jordan Vale/Low Tide",
+    "Jordan Vale",
+    "Low Tide",
+    2015,
+    "Folk",
+    [
+        _track("01 Harbor.mp3", "mp3", 25.0, "Harbor", feature="cover"),
+        _track("02 Lantern.aiff", "aiff", 6.0, "Lantern"),
+        _track("03 Meadow.mp3", "mp3", 25.0, "Meadow"),
+    ],
+)
+
 LYRICS = "First line\nSecond line"
 LRC = "[00:00.00]First line\n[00:00.50]Second line\n"
 MUSICBRAINZ = {
@@ -122,6 +140,7 @@ _ENCODERS = {
     "aac": ["-c:a", "aac", "-b:a", "128k"],
     "alac": ["-c:a", "alac"],
     "wav": ["-c:a", "pcm_s16le"],
+    "aiff": ["-c:a", "pcm_s16be"],
 }
 
 
@@ -169,12 +188,12 @@ def _tag(path: Path, fixture: Fixture) -> None:
             id3.add(APIC(encoding=3, mime="image/jpeg", type=3, desc="", data=_cover()))
             id3.add(USLT(encoding=3, lang="eng", desc="", text=LYRICS))
         id3.save(path)
-    elif fixture.codec == "wav":
-        wave = WAVE(path)
-        wave.add_tags()
+    elif fixture.codec in ("wav", "aiff"):
+        file = WAVE(path) if fixture.codec == "wav" else AIFF(path)
+        file.add_tags()
         for frame in _text_frames(fixture):
-            wave.tags.add(frame)
-        wave.save()
+            file.tags.add(frame)
+        file.save()
     else:
         audio = mutagen.File(path, easy=True)
         if audio.tags is None:
@@ -206,12 +225,16 @@ def _make(folder: Path, number: int, fixture: Fixture) -> None:
         path.with_suffix(".mood").write_bytes(bytes(i % 251 for i in range(3000)))
 
 
-def make_fixtures(folder: Path) -> None:
+def make_fixtures(folder: Path, fixtures: list[Fixture] = FIXTURES) -> None:
     with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(lambda item: _make(folder, *item), enumerate(FIXTURES)))
+        list(pool.map(lambda item: _make(folder, *item), enumerate(fixtures)))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: make_fixtures.py folder")
-    make_fixtures(Path(sys.argv[1]))
+    match sys.argv[1:]:
+        case ["--smoke", folder]:
+            make_fixtures(Path(folder), FIXTURES + SMOKE)
+        case [folder] if not folder.startswith("-"):
+            make_fixtures(Path(folder))
+        case _:
+            sys.exit("usage: make_fixtures.py [--smoke] folder")
