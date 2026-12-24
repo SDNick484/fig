@@ -60,6 +60,21 @@ export class FakeAudio extends EventTarget {
     this.#queue('loadstart')
   }
 
+  removeAttribute(name: string): void {
+    if (name === 'src') this.#src = ''
+  }
+
+  /** Only as it is used: to empty the element after its source was taken away. */
+  load(): void {
+    this.#load++
+    this.#time = 0
+    this.paused = true
+    this.readyState = DATA.nothing
+    this.duration = NaN
+    this.error = null
+    this.#settle(new DOMException('Interrupted by a new load', 'AbortError'))
+  }
+
   get currentTime(): number {
     return this.#time
   }

@@ -1,4 +1,5 @@
 import { signal, type ReadonlySignal } from '@preact/signals'
+import { createGapless, EARLY_S, lengthIsExact, TIMED_FROM_S } from './gapless'
 import { createPreloader } from './preload'
 
 /** Something to play, as the server prepared it. */
@@ -47,6 +48,8 @@ export interface Engine {
 
 export interface EngineOptions {
   audio?: HTMLAudioElement
+  /** A second element. With it, a track in memory starts right where the one before it ends. */
+  spare?: HTMLAudioElement
   fetch?: typeof fetch
   timers?: {
     setTimeout: (callback: () => void, ms: number) => number
@@ -82,7 +85,9 @@ const MEDIA_ERR_SRC_NOT_SUPPORTED = 4
 
 /** The player. Make one for the life of the page: iOS ties the permission to play to its element. */
 export function createEngine(options: EngineOptions = {}): Engine {
-  const audio = options.audio ?? new Audio()
+  const first = options.audio ?? new Audio()
+  /** The element that plays. */
+  let audio = first
   const request: typeof fetch = options.fetch ?? ((input, init) => fetch(input, init))
   const timers = options.timers ?? {
     setTimeout: (callback: () => void, ms: number) => window.setTimeout(callback, ms),
@@ -92,12 +97,18 @@ export function createEngine(options: EngineOptions = {}): Engine {
   const revokeObjectURL = options.revokeObjectURL ?? ((url: string) => URL.revokeObjectURL(url))
 
   const state = signal<EngineState>({ rowKey: null, status: 'idle', positionMs: 0, durationMs: 0 })
-  const preloader = createPreloader({ fetch: request, createObjectURL, revokeObjectURL })
+  let gapless = options.spare ? createGapless({ spare: options.spare, revokeObjectURL, timers }) : null
+  const preloader = createPreloader({
+    fetch: request,
+    createObjectURL,
+    revokeObjectURL,
+    onHeld: () => gapless?.prepare(preloader.blobUrl),
+  })
   const advanceCallbacks: ((rowKey: string) => void)[] = []
   const endCallbacks: (() => void)[] = []
   const undecodableCallbacks: ((source: Source) => void)[] = []
 
-  let current: { source: Source; blobUrl: string | null } | null = null
+  let current: { source: Source; blobUrl: string | null; exact: boolean } | null = null
   /** The caller wants sound. */
   let wanted = false
   /** The browser paused by itself. */
@@ -109,6 +120,8 @@ export function createEngine(options: EngineOptions = {}): Engine {
   /** Blob URLs to release once the element has moved on. */
   let discarded: string[] = []
   let playAttempt = 0
+  /** Starts the next track at the end of this one. */
+  let switchTimer: number | null = null
 
   let retries = 0
   let retryTimer: number | null = null
@@ -147,6 +160,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
   function open(seconds: number): void {
     if (!current) return
     cancelRecovery()
+    cancelSwitch()
     broken = false
     startAt = seconds > 0 ? seconds : null
     resetMotion()
@@ -156,9 +170,10 @@ export function createEngine(options: EngineOptions = {}): Engine {
     if (running()) startPlayback()
   }
 
-  function replace(source: Source, blobUrl: string | null, startMs: number): void {
+  function replace(source: Source, blobUrl: string | null, exact: boolean, startMs: number): void {
+    gapless?.silence()
     discardBlob()
-    current = { source, blobUrl }
+    current = { source, blobUrl, exact }
     interrupted = false
     retries = 0
     open(startMs / 1000)
@@ -176,7 +191,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
     open(state.peek().positionMs / 1000)
   }
 
-  function startPlayback(): void {
+  function startPlayback(refused?: () => void): void {
     const attempt = ++playAttempt
     interrupted = false
     startTicking()
@@ -187,6 +202,10 @@ export function createEngine(options: EngineOptions = {}): Engine {
       const name = (error as { name?: unknown } | null)?.name
       // AbortError: a newer load or a pause cut it short. NotSupportedError: `error` handles it.
       if (name === 'AbortError' || name === 'NotSupportedError') return
+      if (refused) {
+        refused()
+        return
+      }
       wanted = false
       stopTicking()
       update({ status: 'paused' })
@@ -217,10 +236,18 @@ export function createEngine(options: EngineOptions = {}): Engine {
   // The end of a track
 
   function finish(): void {
+    cancelSwitch()
     const next = preloader.source
     if (next) {
       wanted = true
-      replace(next, preloader.take(), 0)
+      const { exact } = preloader
+      const ready = gapless?.ready(preloader.blobUrl)
+      const blobUrl = preloader.take()
+      if (ready) change(next, blobUrl, exact)
+      else {
+        gapless?.prepare(null)
+        replace(next, blobUrl, exact, 0)
+      }
       for (const callback of advanceCallbacks) callback(next.rowKey)
       return
     }
@@ -230,6 +257,59 @@ export function createEngine(options: EngineOptions = {}): Engine {
     stopTicking()
     update({ rowKey: null, status: 'idle', positionMs: 0, durationMs: 0 })
     for (const callback of endCallbacks) callback()
+  }
+
+  /** Goes on in the other element, which has the next track open already. */
+  function change(source: Source, blobUrl: string | null, exact: boolean): void {
+    const old = audio
+    cancelRecovery()
+    releaseDiscarded()
+    audio = gapless!.swap(old, current?.blobUrl ?? null)
+    current = { source, blobUrl, exact }
+    broken = false
+    startAt = null
+    retries = 0
+    resetMotion()
+    lastTime = 0
+    startPlayback(() => {
+      // This browser wants a tap for each element. The first one has had it.
+      gapless?.silence()
+      gapless = null
+      audio.removeAttribute('src')
+      audio.load()
+      audio = old
+      current = null
+      replace(source, blobUrl, exact, 0)
+    })
+    if (old.ended) gapless!.silence()
+    update({
+      rowKey: source.rowKey,
+      status: 'playing',
+      positionMs: 0,
+      durationMs: Math.round((knownDuration() ?? 0) * 1000),
+    })
+  }
+
+  function cancelSwitch(): void {
+    if (switchTimer !== null) timers.clearTimeout(switchTimer)
+    switchTimer = null
+  }
+
+  /**
+   * `ended` comes a little after the last sound, so the next track is started by the clock. If
+   * anything is in doubt this does nothing, and `ended` starts it.
+   */
+  function timeSwitch(): void {
+    if (switchTimer !== null || !current?.exact || !gapless?.ready(preloader.blobUrl)) return
+    if (!running() || broken || startAt !== null || audio.paused || audio.seeking) return
+    const left = (knownDuration() ?? Infinity) - audio.currentTime
+    if (left <= 0 || left > TIMED_FROM_S) return
+    switchTimer = timers.setTimeout(() => {
+      switchTimer = null
+      if (!running() || broken || audio.paused || audio.seeking) return
+      if (!gapless?.ready(preloader.blobUrl)) return
+      if ((knownDuration() ?? Infinity) - audio.currentTime <= EARLY_S) finish()
+    }, left * 1000)
   }
 
   // Failures
@@ -357,6 +437,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
     } else {
       update({ positionMs: Math.round(time * 1000) })
     }
+    timeSwitch()
   }
 
   function startTicking(): void {
@@ -414,32 +495,41 @@ export function createEngine(options: EngineOptions = {}): Engine {
   // Events. The element is shared by all sources, so an event may be left over from an earlier
   // one. Setting `src` resets the element, so each handler checks that its state fits the event.
 
-  audio.addEventListener('loadstart', releaseDiscarded)
+  function on(type: string, handle: () => void): void {
+    for (const element of [first, options.spare]) {
+      // The one that does not play may be loading the next track, or ending the last one.
+      element?.addEventListener(type, () => {
+        if (element === audio) handle()
+      })
+    }
+  }
 
-  audio.addEventListener('loadedmetadata', () => {
+  on('loadstart', releaseDiscarded)
+
+  on('loadedmetadata', () => {
     if (!current || broken || audio.readyState === HAVE_NOTHING) return
     applyStart()
   })
 
-  audio.addEventListener('canplay', () => {
+  on('canplay', () => {
     if (!current || broken || audio.readyState < HAVE_FUTURE_DATA) return
     // Safari on iOS can drop a position that is set before this.
     applyStart()
     startAt = null
   })
 
-  audio.addEventListener('durationchange', () => {
+  on('durationchange', () => {
     if (!current || broken || audio.readyState === HAVE_NOTHING) return
     update({ durationMs: Math.round((knownDuration() ?? 0) * 1000) })
   })
 
-  audio.addEventListener('timeupdate', observe)
+  on('timeupdate', observe)
 
-  audio.addEventListener('progress', () => {
+  on('progress', () => {
     silentTicks = 0
   })
 
-  audio.addEventListener('playing', () => {
+  on('playing', () => {
     if (!current || broken || audio.paused || audio.readyState === HAVE_NOTHING) return
     // Also when it was not asked for: iOS resumes by itself after a phone call.
     wanted = true
@@ -448,7 +538,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
     if (state.peek().status !== 'stalled') update({ status: 'playing' })
   })
 
-  audio.addEventListener('pause', () => {
+  on('pause', () => {
     // A pause at the end comes just before `ended`.
     if (!current || broken || !audio.paused || audio.ended || !running()) return
     interrupted = true
@@ -457,7 +547,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
     update({ status: 'paused' })
   })
 
-  audio.addEventListener('ended', () => {
+  on('ended', () => {
     if (!current || broken || !wanted || audio.readyState === HAVE_NOTHING) return
     // Not at the end any more: a seek came between the end and this event.
     const duration = knownDuration()
@@ -465,7 +555,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
     finish()
   })
 
-  audio.addEventListener('error', onError)
+  on('error', onError)
 
   const network = options.network ?? window
   network.addEventListener('online', onOnline)
@@ -476,19 +566,25 @@ export function createEngine(options: EngineOptions = {}): Engine {
     load(source, { autoplay, startMs = 0 }) {
       const sameRow = current?.source.rowKey === source.rowKey
       let blobUrl: string | null = null
+      let exact = lengthIsExact(source.mime)
       if (!sameRow) {
-        if (preloader.source?.url === source.url) blobUrl = preloader.take()
-        else preloader.set(null)
+        gapless?.prepare(null)
+        if (preloader.source?.url === source.url) {
+          exact = preloader.exact || exact
+          blobUrl = preloader.take()
+        } else preloader.set(null)
       }
       wanted = autoplay
       if (!autoplay) {
         playAttempt++
         stopTicking()
       }
-      replace(source, blobUrl, Number.isFinite(startMs) ? Math.max(0, startMs) : 0)
+      replace(source, blobUrl, exact, Number.isFinite(startMs) ? Math.max(0, startMs) : 0)
     },
 
     setNext(source) {
+      cancelSwitch()
+      if (source?.url !== preloader.source?.url) gapless?.prepare(null)
       preloader.set(source)
     },
 
@@ -515,6 +611,8 @@ export function createEngine(options: EngineOptions = {}): Engine {
       wanted = false
       playAttempt++
       cancelRecovery()
+      cancelSwitch()
+      gapless?.silence()
       stopTicking()
       observe()
       audio.pause()
@@ -523,6 +621,8 @@ export function createEngine(options: EngineOptions = {}): Engine {
 
     seek(ms) {
       if (!current || !Number.isFinite(ms)) return
+      cancelSwitch()
+      gapless?.silence()
       const seconds = clampToEnd(ms / 1000)
       if (broken || startAt !== null || audio.readyState === HAVE_NOTHING) {
         // open() and applyStart() take it from here.

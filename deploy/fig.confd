@@ -1,0 +1,24 @@
+# Settings of fig as an OpenRC service. Copy to /etc/conf.d/fig, then edit it. It may hold a
+# secret, so: chown root:root /etc/conf.d/fig && chmod 600 /etc/conf.d/fig
+# After a change: rc-service fig restart
+
+# Every host name and address you type into a browser to reach fig, separated by commas, without
+# http:// or a port, and the tunnel's host name. Keep 127.0.0.1: the health check needs it.
+FIG_ALLOWED_HOSTS="localhost,127.0.0.1,192.0.2.20,fig.example.com"
+
+# 127.0.0.1 for this machine only, 0.0.0.0 for home devices too.
+FIG_BIND_ADDRESS="127.0.0.1"
+FIG_PORT="8080"
+
+# The library. fig only reads it, and the user fig must be able to.
+FIG_MUSIC_DIR="/mnt/music"
+
+# Cloudflare Access. Set both or neither. See docs/remote-access.md.
+#FIG_ACCESS_TEAM_DOMAIN="<team>.cloudflareaccess.com"
+#FIG_ACCESS_AUDIENCE=""
+
+# Optional. The values shown are the defaults.
+#FIG_SCAN_INTERVAL_MINUTES="30"
+#FIG_TRANSCODE_CACHE_MB="1024"
+#FIG_PROVIDERS_ENABLED="true"
+#FIG_WIKI_LANGUAGE="en"

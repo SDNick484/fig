@@ -5,6 +5,7 @@ import { warmMoodbar } from '../moodbar/fetch'
 import { currentProfile } from '../profiles/current'
 import { createPlayer, type Player } from './createPlayer'
 import { createEngine } from './engine'
+import { twoPlayersWork } from './gapless'
 import { connectMediaSession, connectTitle } from './mediaSession'
 import { playableCodecs } from './playable'
 import { volume } from './volume'
@@ -12,6 +13,7 @@ import { volume } from './volume'
 export type { Player, Shown } from './createPlayer'
 
 const audio = new Audio()
+const spare = twoPlayersWork(navigator) ? new Audio() : undefined
 
 /**
  * iOS lets an element play without a tap only after it was started in one. The server is asked
@@ -21,6 +23,7 @@ let unlocked = false
 function unlock(): void {
   if (unlocked) return
   unlocked = true
+  spare?.load()
   if (!audio.paused) return
   if (audio.src) {
     // Never heard, because it is paused again at once.
@@ -42,7 +45,7 @@ function storage(): Storage | null {
 let codecs: string[] | null = null
 
 export const player: Player = createPlayer({
-  engine: createEngine({ audio }),
+  engine: createEngine({ audio, spare }),
   unlock,
   storage: storage(),
   page: { window, document },
@@ -66,4 +69,5 @@ connectMediaSession(player)
 connectTitle(player)
 effect(() => {
   audio.volume = volume.value
+  if (spare) spare.volume = volume.value
 })

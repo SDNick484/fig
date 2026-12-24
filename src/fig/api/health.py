@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 import sqlite3
 from pathlib import Path
 
@@ -33,14 +34,31 @@ def _library_ok(music_dir: Path) -> bool:
     return True
 
 
+def _commit(release_dir: Path) -> str | None:
+    """The first line of COMMIT, which ha-deploy writes into each release."""
+    try:
+        with (release_dir / "COMMIT").open(encoding="ascii") as file:
+            line = file.readline(64).strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return line if re.fullmatch(r"[0-9a-f]{40}", line) else None
+
+
 @router.get("/api/health")
 def health(request: Request, response: Response) -> dict[str, str]:
-    """200 even without a library: only a database failure makes the server unhealthy."""
+    """200 even without a library: only a database failure makes the server unhealthy.
+
+    A release that ha-deploy runs also says its commit (docs/ha-deploy.md), but not with a
+    broken database: the deployer then puts the last release back.
+    """
     database = _database_ok(request.app.state.db)
     if not database:
         response.status_code = 503
+    commit = _commit(request.app.state.release_dir) if database else None
+    response.headers["Cache-Control"] = "no-store"
     return {
         "version": __version__,
         "database": "ok" if database else "error",
         "library": "ok" if _library_ok(request.app.state.settings.music_dir) else "unavailable",
+        **({"commit": commit} if commit else {}),
     }

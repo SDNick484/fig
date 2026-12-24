@@ -28,7 +28,8 @@ test('the player of the page: requests name the profile, and the first tap readi
 
   expect(load).not.toHaveBeenCalled()
   player.play()
-  expect(load).toHaveBeenCalledOnce()
+  // The one that plays, and the one for the next track.
+  expect(load).toHaveBeenCalledTimes(2)
   await vi.waitFor(() => expect(play).toHaveBeenCalled())
   expect(document.title).toBe('Song 1, Alex')
   const profiles = fetchMock.mock.calls.map(([, init]) => new Headers(init.headers).get('X-Fig-Profile'))
