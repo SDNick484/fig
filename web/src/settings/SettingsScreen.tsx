@@ -7,6 +7,7 @@ import { DEVICE_KINDS, setShared } from '../profiles/device'
 import { useLate } from '../profiles/parts'
 import { CloseIcon } from '../ui/icons'
 import { LibrarySection } from './LibrarySection'
+import { ListenBrainzSection } from './ListenBrainzSection'
 import { ProfileSections } from './ProfileSections'
 import './settings.css'
 
@@ -143,6 +144,9 @@ function Screen() {
         <div class="fig-settings-column">
           <ThisDevice />
           {profile ? <ProfileSections key={profile.id} profile={profile} /> : <ProfileMissing />}
+          {profile && (
+            <ListenBrainzSection key={`listenbrainz-${profile.id}`} profile={profile} />
+          )}
           <LibrarySection />
         </div>
       </div>

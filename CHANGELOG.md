@@ -61,3 +61,4 @@ One line per change, added at the end of this file.
 - Play endlessly, in the menu of a smart playlist: the list is topped up as it plays, with Refill, Stop adding, and Go back to the playlist it replaced.
 - Covers screen, from Settings and from Change cover: find albums without a cover, pick one found online or upload an image, go back to automatic, and look for all missing covers.
 - ListenBrainz: the server sends the plays of a listener who connected an account, from then on, and earlier ones only when asked (`/api/listenbrainz`). The settings box follows.
+- ListenBrainz settings: connect a profile with a user token, see what waits to be sent, send past plays if you wish, and disconnect.

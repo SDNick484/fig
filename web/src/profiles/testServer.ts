@@ -68,6 +68,10 @@ export function server(people: Profile[], handle: Handler = () => undefined, sug
       list = list.filter((one) => one.id !== id)
       return Promise.resolve(new Response(null, { status: 204 }))
     }
+    if (route === '/api/listenbrainz') {
+      const account = { status: 'none', userName: null, waiting: 0, pastPlays: 0 }
+      return Promise.resolve(json({ ...account, lastSentAt: null, problem: null }))
+    }
     if (route === '/api/library/status') {
       return Promise.resolve(json({ state: 'idle', trackCount: 0, lastScan: null }))
     }
