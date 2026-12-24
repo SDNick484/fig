@@ -35,6 +35,10 @@ dev = [
 [tool.hatch.version]
 path = "src/fig/__init__.py"
 
+# mcp/ is a package of its own, with its own checks: see mcp/pyproject.toml.
+[tool.hatch.build.targets.sdist]
+exclude = ["/mcp"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/fig"]
 
@@ -48,6 +52,7 @@ filterwarnings = ["error"]
 line-length = 100
 target-version = "py312"
 src = ["src", "tests", "scripts"]
+extend-exclude = ["./mcp"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]

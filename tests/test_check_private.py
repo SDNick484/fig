@@ -132,6 +132,64 @@ def test_skips_binary_and_deleted_files_and_survives_other_encodings(tmp_path: P
     assert "image.bin" not in result.stdout
 
 
+LOCK = b'package = "some_mcp"\nexclude = ["tools"]\n'
+COPIES = [
+    "mcp/src/some_mcp/remote.py",
+    "mcp/src/some_mcp/logsafe.py",
+    "mcp/tests/test_remote.py",
+    "mcp/tests/test_authorization.py",
+    "mcp/tests/test_logsafe.py",
+    "mcp/scripts/sync_shared.py",
+]
+EXAMPLE = f"host = '{address(192, 168, 7, 9)}'\n".encode()
+
+
+@pytest.mark.parametrize("name", COPIES)
+def test_a_shared_file_may_hold_an_address_but_no_word(tmp_path: Path, name: str) -> None:
+    root = repository(tmp_path, {"mcp/shared.lock": LOCK, name: EXAMPLE})
+    assert run(root, WORDS).returncode == 0
+    (root / name).write_bytes(EXAMPLE + b"Zanzibar " + EXAMPLE)
+    result = run(root, WORDS)
+    assert result.returncode == 1
+    assert result.stdout == f"{name}:2\n"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "mcp/shared.lock",
+        "mcp/README.md",
+        "mcp/src/some_mcp/server.py",
+        "mcp/src/some_mcp/tools.py",  # the lock excludes it
+        "mcp/src/other_mcp/remote.py",
+        "mcp/src/some_mcp/deeper/remote.py",
+        "mcp/tests/test_server.py",
+        "mcp/tests/conftest.py",
+        "src/some_mcp/remote.py",
+        "tests/test_remote.py",
+        "scripts/sync_shared.py",
+    ],
+)
+def test_an_address_in_any_other_file_is_found(tmp_path: Path, name: str) -> None:
+    root = repository(tmp_path, {"mcp/shared.lock": LOCK})
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes((LOCK if name == "mcp/shared.lock" else b"") + b"# " + EXAMPLE)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    result = run(root)
+    assert result.returncode == 1
+    assert f"{name}:" in result.stdout
+
+
+def test_without_a_lock_no_file_is_shared(tmp_path: Path) -> None:
+    assert run(repository(tmp_path, {COPIES[0]: EXAMPLE})).returncode == 1
+
+
+@pytest.mark.parametrize("lock", [b"package = ", b"", b'package = "a"\nexclude = "tools"\n'])
+def test_a_broken_lock_fails(tmp_path: Path, lock: bytes) -> None:
+    assert run(repository(tmp_path, {"mcp/shared.lock": lock})).returncode == 2
+
+
 def test_fails_outside_a_repository(tmp_path: Path) -> None:
     assert run(tmp_path / "nothing").returncode == 2
 

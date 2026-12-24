@@ -64,3 +64,4 @@ One line per change, added at the end of this file.
 - ListenBrainz settings: connect a profile with a user token, see what waits to be sent, send past plays if you wish, and disconnect.
 - Browser smoke test for the endless playlist, an uploaded cover, and the contrast of text in both themes. Fixed: the placeholder text of fields was hard to read in the dark theme.
 - Finding covers: a search of MusicBrainz for an album with candidates to choose from, and a lookup of all albums that lack a cover, which runs in the background, shows its progress, can be stopped, and starts only when somebody asks for it.
+- MCP service, in `mcp/`: Claude can search the library and read the plays and playlists of the listener who signed in, and can save a new playlist if that is turned on.

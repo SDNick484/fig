@@ -61,6 +61,27 @@ jobs:
       - run: make setup-web
       - run: make -j check-web
 
+  mcp:
+    name: MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            mcp/requirements.lock
+            mcp/pyproject.toml
+      - run: make setup-mcp
+      - run: make -j check-mcp
+        env:
+          # Only so that GitHub answers whether the pinned commit is on the main branch.
+          GITHUB_TOKEN: ${{ github.token }}
+
   smoke:
     name: Browser smoke test
     runs-on: ubuntu-latest
