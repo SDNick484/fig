@@ -23,6 +23,11 @@ const list = signal<{
   loading: boolean
 }>({ profile: null, playlists: null, error: null, loading: false })
 let reloads = 0
+/** Settles when every move asked for has been answered. It never rejects. */
+let moves: Promise<void> = Promise.resolve()
+let moving = 0
+/** Moves asked for before one failed were made on a list that was wrong. */
+let failures = 0
 
 /** Asks for the list again, for instance after Save and Save as. It never rejects. */
 export async function reloadPlaylists(): Promise<void> {
@@ -34,6 +39,9 @@ export async function reloadPlaylists(): Promise<void> {
     if (mine === reloads) list.value = { ...list.peek(), loading: true }
   }, 200)
   try {
+    // Asked for during a move, the list would undo what already shows.
+    if (moving > 0) await moves
+    if (mine !== reloads) return
     const { playlists } = await api<{ playlists: Summary[] }>('/api/playlists')
     if (mine === reloads) list.value = { profile, playlists, error: null, loading: false }
   } catch (error) {
@@ -48,6 +56,42 @@ export async function reloadPlaylists(): Promise<void> {
 function changeList(to: (playlists: Summary[]) => Summary[]): void {
   const { playlists } = list.peek()
   if (playlists) list.value = { ...list.peek(), playlists: to(playlists) }
+}
+
+/** Where the playlist lands if it moves by one among its own kind, or -1. */
+function neighbor(playlists: Summary[], item: Summary, by: 1 | -1): number {
+  let at = playlists.findIndex((p) => p.id === item.id) + by
+  while (at >= 0 && at < playlists.length && playlists[at]!.kind !== item.kind) at += by
+  return at >= 0 && at < playlists.length ? at : -1
+}
+
+/** Moves a playlist at once, and tells the server, one move after another. */
+function move(item: Summary, by: 1 | -1): void {
+  const { profile, playlists } = list.peek()
+  if (profile === null || !playlists) return
+  const to = neighbor(playlists, item, by)
+  if (to < 0) return
+  const next = playlists.filter((p) => p.id !== item.id)
+  next.splice(to, 0, item)
+  // A list already on its way is from before this move.
+  reloads++
+  list.value = { profile, playlists: next, error: null, loading: false }
+  const since = failures
+  moving++
+  const send = async () => {
+    try {
+      if (since !== failures) return
+      await api(`/api/playlists/${item.id}`, { method: 'PATCH', body: { position: to }, profile })
+    } catch (error) {
+      failures++
+      if (list.peek().profile === profile) list.value = { ...list.peek(), playlists }
+      showToast(`${item.name} could not be moved. ${(error as ApiError).message}`)
+    } finally {
+      // The last one asks what the server holds now.
+      if (--moving === 0 && profileId.peek() === profile) void reloadPlaylists()
+    }
+  }
+  moves = moves.then(send)
 }
 
 type Use = 'open' | 'append' | 'queue'
@@ -92,7 +136,16 @@ async function give(item: Summary, how: Use): Promise<void> {
   }
 }
 
-function Row({ item, onDeleted }: { item: Summary; onDeleted: () => void }) {
+interface RowProps {
+  item: Summary
+  /** The index among all playlists, and whether there is room to move. */
+  at: number
+  up: boolean
+  down: boolean
+  onDeleted: () => void
+}
+
+function Row({ item, at, up, down, onDeleted }: RowProps) {
   const [mode, setMode] = useState<'idle' | 'rename' | 'delete'>('idle')
   const [name, setName] = useState(item.name)
   const [error, setError] = useState<string | null>(null)
@@ -100,6 +153,18 @@ function Row({ item, onDeleted }: { item: Summary; onDeleted: () => void }) {
   const row = useRef<HTMLLIElement>(null)
   const first = useRef<HTMLInputElement & HTMLButtonElement>(null)
   const was = useRef(mode)
+  const moved = useRef(false)
+
+  // Moving the row in the page may take the focus from its menu button.
+  useLayoutEffect(() => {
+    if (moved.current) row.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus()
+    moved.current = false
+  }, [at])
+
+  const shift = (by: 1 | -1) => {
+    moved.current = true
+    move(item, by)
+  }
 
   // Focus goes into the question, and back to the menu button after it.
   useLayoutEffect(() => {
@@ -150,6 +215,8 @@ function Row({ item, onDeleted }: { item: Summary; onDeleted: () => void }) {
   const items: MenuItem[] = [
     { label: 'Append', onSelect: () => void give(item, 'append') },
     { label: 'Queue', onSelect: () => void give(item, 'queue') },
+    { label: 'Move up', disabled: !up, onSelect: () => shift(-1) },
+    { label: 'Move down', disabled: !down, onSelect: () => shift(1) },
     { label: 'Rename', onSelect: () => ask('rename') },
     { label: 'Delete', onSelect: () => ask('delete') },
   ]
@@ -254,7 +321,14 @@ export function PlaylistsPane() {
       {playlists!
         .filter((item) => item.kind === kind)
         .map((item) => (
-          <Row key={item.id} item={item} onDeleted={() => create.current?.focus()} />
+          <Row
+            key={item.id}
+            item={item}
+            at={playlists!.indexOf(item)}
+            up={neighbor(playlists!, item, -1) >= 0}
+            down={neighbor(playlists!, item, 1) >= 0}
+            onDeleted={() => create.current?.focus()}
+          />
         ))}
     </ul>
   )

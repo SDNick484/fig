@@ -245,10 +245,11 @@ test('only smart playlists offer Edit rules', async () => {
   const user = await show()
   const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
   await user.click(screen.getByRole('button', { name: 'Actions for Road trip' }))
-  expect(items()).toEqual(['Append', 'Queue', 'Rename', 'Delete'])
+  const both = ['Append', 'Queue', 'Move up', 'Move down', 'Rename', 'Delete']
+  expect(items()).toEqual(both)
   await user.keyboard('{Escape}')
   await user.click(screen.getByRole('button', { name: 'Actions for Favorites' }))
-  expect(items()).toEqual(['Append', 'Queue', 'Rename', 'Delete', 'Edit rules'])
+  expect(items()).toEqual([...both, 'Edit rules'])
 })
 
 test('Rename sends the new name and puts the focus back', async () => {
@@ -311,4 +312,98 @@ test('on the phone it is opened by showPane, which the Collection header uses', 
   await userEvent.click(screen.getByRole('tab', { name: 'Collection' }))
   expect(visiblePane.value).toBe('collection')
   window.innerWidth = 1024
+})
+
+const ORDER = {
+  playlists: [
+    { id: 2, name: 'Road trip', kind: 'static', revision: 7, trackCount: 3 },
+    { id: 1, name: 'Favorites', kind: 'smart', revision: 1, trackCount: 0 },
+    { id: 3, name: 'Quiet', kind: 'static', revision: 1, trackCount: 1 },
+    { id: 4, name: 'Loud', kind: 'static', revision: 1, trackCount: 1 },
+  ],
+}
+
+const saved = () =>
+  within(group('Saved playlists'))
+    .getAllByRole('listitem')
+    .map((row) => row.querySelector('.fig-playlists-open > span')!.textContent)
+
+test('a playlist moves up and down past its neighbor of the same kind', async () => {
+  const [road, favorites, quiet, loud] = ORDER.playlists
+  let list = ORDER.playlists
+  const fake = server({
+    'GET /api/playlists': () => ({ body: { playlists: list } }),
+    'PATCH /api/playlists/3': () => {
+      list = [quiet!, road!, favorites!, loud!]
+      return { status: 204 }
+    },
+  })
+  const user = await show()
+  await choose(user, 'Quiet', 'Move up')
+  expect(saved()).toEqual(['Quiet', 'Road trip', 'Loud'])
+  // The position counts smart playlists too.
+  expect(fake.sent('PATCH /api/playlists/3').map((call) => call.body)).toEqual([{ position: 0 }])
+  expect(screen.getByRole('button', { name: 'Actions for Quiet' })).toHaveFocus()
+})
+
+test('the first cannot move up, nor the last down', async () => {
+  server({ 'GET /api/playlists': () => ({ body: ORDER }) })
+  const user = await show()
+  await user.click(screen.getByRole('button', { name: 'Actions for Road trip' }))
+  expect(screen.getByRole('menuitem', { name: 'Move up' })).toBeDisabled()
+  expect(screen.getByRole('menuitem', { name: 'Move down' })).toBeEnabled()
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: 'Actions for Loud' }))
+  expect(screen.getByRole('menuitem', { name: 'Move down' })).toBeDisabled()
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: 'Actions for Favorites' }))
+  expect(screen.getByRole('menuitem', { name: 'Move up' })).toBeDisabled()
+  expect(screen.getByRole('menuitem', { name: 'Move down' })).toBeDisabled()
+})
+
+test('two quick moves are sent one after the other, and both show at once', async () => {
+  const first = held()
+  const after = [ORDER.playlists[1]!, ORDER.playlists[2]!, ORDER.playlists[3]!, ORDER.playlists[0]!]
+  let list = ORDER.playlists
+  const fake = server({
+    'GET /api/playlists': () => ({ body: { playlists: list } }),
+    'PATCH /api/playlists/2': first.handler,
+  })
+  const user = await show()
+  await choose(user, 'Road trip', 'Move down')
+  fake.routes['PATCH /api/playlists/2'] = () => ({ status: 204 })
+  await choose(user, 'Road trip', 'Move down')
+  expect(saved()).toEqual(['Quiet', 'Loud', 'Road trip'])
+  expect(fake.sent('PATCH /api/playlists/2')).toHaveLength(1)
+  // A list asked for meanwhile waits for the moves, and does not undo them.
+  const reload = reloadPlaylists()
+  expect(fake.sent('GET /api/playlists')).toHaveLength(1)
+  list = after
+  await act(async () => {
+    first.give({ status: 204 })
+    await reload
+  })
+  expect(fake.sent('PATCH /api/playlists/2').map((call) => call.body)).toEqual([
+    { position: 2 },
+    { position: 3 },
+  ])
+  expect(saved()).toEqual(['Quiet', 'Loud', 'Road trip'])
+})
+
+test('a move that fails puts the list back and says so, and drops what followed', async () => {
+  const first = held()
+  const fake = server({
+    'GET /api/playlists': () => ({ body: ORDER }),
+    'PATCH /api/playlists/2': first.handler,
+  })
+  const user = await show()
+  await choose(user, 'Road trip', 'Move down')
+  await choose(user, 'Road trip', 'Move down')
+  await act(async () => {
+    first.give({ status: 500, body: { error: { code: 'x', message: 'The disk is full' } } })
+    await reloadPlaylists()
+  })
+  expect(saved()).toEqual(['Road trip', 'Quiet', 'Loud'])
+  expect(screen.getByText('Road trip could not be moved. The disk is full')).toBeInTheDocument()
+  expect(fake.sent('PATCH /api/playlists/2')).toHaveLength(1)
 })
