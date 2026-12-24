@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -65,6 +66,8 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = db
+    # ha-deploy starts each release in its own folder. Kept, so that it cannot change later.
+    app.state.release_dir = Path.cwd()
     app.state.jobs = jobs
     app.state.transcoder = transcoder
     app.state.providers = ProviderService(db, settings)

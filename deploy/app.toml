@@ -1,0 +1,47 @@
+# What ha-deploy's release mode needs to deploy fig on every green merge to main
+# (https://github.com/SDNick484/ha-deploy, docs/contract.md). Nothing here is host specific: the
+# health URL and the pins this file must stay inside are in the deploy host's own registry.
+# deploy/rehearse.sh (the CI job "Release") runs a real adopt, deploy, and rollback with it.
+# See docs/ha-deploy.md. The Docker files beside this one are another way to run fig.
+schema = 1
+service_user = "fig"
+# Not the MCP service: it runs in Docker only for now.
+services = ["fig"]
+# nodejs and npm build the frontend. The build runs before these are added, so a new host needs
+# them first. The rest is Python wheels, inside the release.
+apk_packages = ["python3", "ffmpeg", "nodejs", "npm"]
+# The database and the covers that listeners chose. Copied before every deploy, and put back
+# after a failed one.
+data_dirs = ["/var/lib/fig"]
+# fig makes these again by itself.
+snapshot_exclude = [
+    "/var/lib/fig/cache",
+    "/var/lib/fig/covers",
+    "/var/lib/fig/transcodes",
+    "/var/lib/fig/wiki-thumbnails",
+]
+build = ["sh", "deploy/build.sh"]
+# Changes to these alone do not change what runs, so they need no deploy.
+ignore_paths = [
+    ".dockerignore",
+    ".gitattributes",
+    ".github",
+    ".gitignore",
+    "CHANGELOG.md",
+    "CLAUDE.md",
+    "Dockerfile",
+    "Makefile",
+    "deploy/compose.yaml",
+    "deploy/fig.confd",
+    "deploy/fig.env.example",
+    "deploy/rehearse.sh",
+    "docs",
+    "mcp",
+    "scripts",
+    "tests",
+    "web/e2e",
+]
+
+# No migrate: fig changes its database when it starts. No [[cron]]: it has its own timers.
+[init_scripts]
+fig = "deploy/fig.initd"
