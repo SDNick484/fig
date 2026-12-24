@@ -26,6 +26,7 @@ ROUTERS: list[str] = [
     "fig.api.mcp:router",
     "fig.api.cover_albums:router",
     "fig.api.listenbrainz:router",
+    "fig.api.cover_search:router",
 ]
 
 

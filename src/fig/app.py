@@ -10,6 +10,7 @@ from fig import __version__
 from fig.api import mcp
 from fig.api.registry import load_routers
 from fig.config import Settings
+from fig.covers.search import CoverSearch
 from fig.db import Database, migrate
 from fig.errors import install_error_handlers
 from fig.frontend import Frontend
@@ -28,7 +29,8 @@ def create_app(settings: Settings) -> FastAPI:
     """Migrate the database and put the routes together.
 
     Routes reach shared objects through request.app.state.settings, .db, .providers,
-    .listenbrainz, and .jobs. The job worker runs from the application's startup to its shutdown.
+    .listenbrainz, .cover_search, and .jobs. The job worker runs from the application's startup
+    to its shutdown.
     """
     db = Database(settings.data_dir / "fig.db")
     migrate(db)
@@ -67,6 +69,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.transcoder = transcoder
     app.state.providers = ProviderService(db, settings)
     app.state.listenbrainz = connect_to_network(db, settings)
+    app.state.cover_search = CoverSearch(app.state.providers)
     install_error_handlers(app)
     install_security(app, settings)
     for router in load_routers():
