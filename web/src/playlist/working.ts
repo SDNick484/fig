@@ -1,0 +1,318 @@
+// The working playlist: plain data that survives JSON, changed only by apply().
+//
+// Actions:
+//   { type: 'append', trackIds }                add rows at the end
+//   { type: 'insertAfterCurrent', trackIds }    add rows that play next
+//   { type: 'replace', trackIds, loadedFrom }   start over with other tracks; loadedFrom null if not a saved playlist
+//   { type: 'remove', keys }                    take rows out
+//   { type: 'move', keys, before }              move rows before the row `before`, or to the end if null
+//   { type: 'sort', by, descending }            stable sort of the rows themselves
+//   { type: 'clear' }                           take every row out and forget loadedFrom
+//   { type: 'toggleQueue', keys }               queue each row at the end, or unqueue it
+//   { type: 'setStopAfter', key }               mark one row, or none with null
+//   { type: 'useStopAfter' }                    the marked row has ended: clear the mark if it is the current row
+//   { type: 'setRepeat', repeat }               off, track, album, or playlist
+//   { type: 'setShuffle', shuffle }             off, tracks, or albums
+//   { type: 'setCurrent', key, back? }          a row starts playing; back: true when it came from previous()
+//   { type: 'markSaved', loadedFrom, trackIds } after Save and Save as, with the track IDs that were saved
+//   { type: 'restore', snapshot }               undo: bring back what Undo.undo() returned
+import type { Track } from '../api/types'
+import { mergeShuffled, playsAfterWrap, shuffledOrder } from './order'
+
+export interface Row { key: string; trackId: number }
+export interface LoadedFrom { playlistId: number; name: string; revision: number }
+export type Repeat = 'off' | 'track' | 'album' | 'playlist'
+export type Shuffle = 'off' | 'tracks' | 'albums'
+export type SortColumn =
+  | 'title' | 'artist' | 'album' | 'genre' | 'year' | 'length' | 'rating' | 'score' | 'playCount' | 'lastPlayed'
+
+export interface Working {
+  rows: Row[]
+  /** The play order: every row key once. It is the row order unless shuffle is on. */
+  order: string[]
+  current: string | null
+  /** The row the order goes on from. A queued row does not move it, and removing it moves it back. */
+  place: string | null
+  queue: string[]
+  stopAfter: string | null
+  repeat: Repeat
+  shuffle: Shuffle
+  /** Rows played before the current one, the latest last. */
+  history: string[]
+  loadedFrom: LoadedFrom | null
+  savedIds: number[]
+}
+
+export type Action =
+  | { type: 'append'; trackIds: number[] }
+  | { type: 'insertAfterCurrent'; trackIds: number[] }
+  | { type: 'replace'; trackIds: number[]; loadedFrom: LoadedFrom | null }
+  | { type: 'remove'; keys: string[] }
+  | { type: 'move'; keys: string[]; before: string | null }
+  | { type: 'sort'; by: SortColumn; descending: boolean }
+  | { type: 'clear' }
+  | { type: 'toggleQueue'; keys: string[] }
+  | { type: 'setStopAfter'; key: string | null }
+  | { type: 'useStopAfter' }
+  | { type: 'setRepeat'; repeat: Repeat }
+  | { type: 'setShuffle'; shuffle: Shuffle }
+  | { type: 'setCurrent'; key: string | null; back?: boolean }
+  | { type: 'markSaved'; loadedFrom: LoadedFrom; trackIds: number[] }
+  | { type: 'restore'; snapshot: Working }
+
+/** A track not loaded yet gives undefined. It counts as playable. */
+export type TrackLookup = (trackId: number) => Track | undefined
+
+const HISTORY_LIMIT = 500
+const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
+
+export function emptyWorking(): Working {
+  return {
+    rows: [], order: [], current: null, place: null, queue: [], stopAfter: null,
+    repeat: 'off', shuffle: 'off', history: [], loadedFrom: null, savedIds: [],
+  }
+}
+
+export function isChanged(w: Working): boolean {
+  if (w.loadedFrom === null) return false
+  return w.rows.length !== w.savedIds.length || w.rows.some((row, i) => row.trackId !== w.savedIds[i])
+}
+
+function newRows(taken: Row[], trackIds: number[], random: () => number): Row[] {
+  const used = new Set(taken.map((row) => row.key))
+  let clash = 0
+  return trackIds.map((trackId) => {
+    let key = Math.floor(random() * 2 ** 52).toString(36)
+    while (used.has(key)) key = `${key.split('.')[0]!}.${(clash++).toString(36)}`
+    used.add(key)
+    return { key, trackId }
+  })
+}
+
+const keysOf = (rows: Row[]): string[] => rows.map((row) => row.key)
+
+/** Gives the state new rows, with the order they imply when shuffle is off. */
+function withRows(w: Working, rows: Row[], shuffledKeys: () => string[]): Working {
+  return { ...w, rows, order: w.shuffle === 'off' ? keysOf(rows) : shuffledKeys() }
+}
+
+function add(w: Working, trackIds: number[], next: boolean, info: TrackLookup, random: () => number): Working {
+  if (trackIds.length === 0) return w
+  const added = newRows(w.rows, trackIds, random)
+  const anchor = w.current ?? w.place
+  const at = next ? (anchor === null ? 0 : w.rows.findIndex((row) => row.key === anchor) + 1) : w.rows.length
+  const rows = [...w.rows.slice(0, at), ...added, ...w.rows.slice(at)]
+  return withRows(w, rows, () => {
+    if (!next) return mergeShuffled(w, rows, added, info, random)
+    const from = w.place === null ? 0 : w.order.indexOf(w.place) + 1
+    return [...w.order.slice(0, from), ...keysOf(added), ...w.order.slice(from)]
+  })
+}
+
+function replace(
+  w: Working,
+  trackIds: number[],
+  loadedFrom: LoadedFrom | null,
+  info: TrackLookup,
+  random: () => number,
+): Working {
+  const rows = newRows(w.rows, trackIds, random)
+  const fresh: Working = {
+    ...emptyWorking(),
+    repeat: w.repeat,
+    shuffle: w.shuffle,
+    loadedFrom: loadedFrom && { ...loadedFrom },
+    savedIds: loadedFrom ? [...trackIds] : [],
+  }
+  return withRows(fresh, rows, () => shuffledOrder(rows, null, w.shuffle, info, random))
+}
+
+function remove(w: Working, keys: string[]): Working {
+  const gone = new Set(keys)
+  const rows = w.rows.filter((row) => !gone.has(row.key))
+  if (rows.length === w.rows.length) return w
+  const kept = (key: string | null): key is string => key !== null && !gone.has(key)
+  // The place moves back to the nearest row before it that stays.
+  let at = w.place === null ? -1 : w.order.indexOf(w.place)
+  while (at >= 0 && gone.has(w.order[at]!)) at--
+  return {
+    ...w,
+    rows,
+    order: w.order.filter(kept),
+    queue: w.queue.filter(kept),
+    history: w.history.filter(kept),
+    stopAfter: kept(w.stopAfter) ? w.stopAfter : null,
+    current: kept(w.current) ? w.current : null,
+    place: w.order[at] ?? null,
+  }
+}
+
+function move(w: Working, keys: string[], before: string | null): Working {
+  const moving = new Set(keys)
+  // If `before` is itself moving, aim at the first row after it that stays.
+  let target = before === null ? -1 : w.rows.findIndex((row) => row.key === before)
+  while (target >= 0 && target < w.rows.length && moving.has(w.rows[target]!.key)) target++
+  const beforeKey = target >= 0 ? w.rows[target]?.key : undefined
+  const moved = w.rows.filter((row) => moving.has(row.key))
+  const rest = w.rows.filter((row) => !moving.has(row.key))
+  const at = beforeKey === undefined ? rest.length : rest.findIndex((row) => row.key === beforeKey)
+  const rows = [...rest.slice(0, at), ...moved, ...rest.slice(at)]
+  if (rows.every((row, i) => row === w.rows[i])) return w
+  return withRows(w, rows, () => w.order)
+}
+
+function sortValue(track: Track | undefined, by: SortColumn): string | number | null {
+  if (track === undefined) return null
+  switch (by) {
+    case 'title':
+    case 'artist':
+    case 'album':
+    case 'genre':
+      return track[by] === '' ? null : track[by]
+    case 'year':
+      return track.year
+    case 'length':
+      return track.lengthMs
+    case 'rating':
+    case 'score':
+    case 'playCount':
+    case 'lastPlayed':
+      return track.stats[by]
+  }
+}
+
+function sort(w: Working, by: SortColumn, descending: boolean, info: TrackLookup): Working {
+  const sign = descending ? -1 : 1
+  const valued = w.rows.map((row) => ({ row, value: sortValue(info(row.trackId), by) }))
+  valued.sort((a, b) => {
+    // Rows without a value stay at the end in both directions.
+    if (a.value === null || b.value === null) return Number(a.value === null) - Number(b.value === null)
+    if (typeof a.value === 'string') return sign * collator.compare(a.value, b.value as string)
+    return sign * (a.value - (b.value as number))
+  })
+  if (valued.every((entry, i) => entry.row === w.rows[i])) return w
+  return withRows(w, valued.map((entry) => entry.row), () => w.order)
+}
+
+function toggleQueue(w: Working, keys: string[]): Working {
+  const known = new Set(keysOf(w.rows))
+  const queue = new Set(w.queue)
+  let changed = false
+  for (const key of keys) {
+    if (!known.has(key)) continue
+    changed = true
+    if (!queue.delete(key)) queue.add(key)
+  }
+  return changed ? { ...w, queue: [...queue] } : w
+}
+
+const remember = (history: string[], key: string): string[] => [...history, key].slice(-HISTORY_LIMIT)
+
+function setCurrent(
+  w: Working,
+  key: string | null,
+  back: boolean,
+  info: TrackLookup,
+  random: () => number,
+): Working {
+  if (key === null) {
+    if (w.current === null) return w
+    return { ...w, current: null, history: remember(w.history, w.current) }
+  }
+  if (!w.rows.some((row) => row.key === key)) return w
+  if (back) {
+    const at = w.history.lastIndexOf(key)
+    return { ...w, current: key, place: key, history: at < 0 ? w.history : w.history.slice(0, at) }
+  }
+  const history = w.current === null || w.current === key ? w.history : remember(w.history, w.current)
+  const next: Working = { ...w, current: key, history }
+  if (w.queue.includes(key)) return { ...next, queue: w.queue.filter((queued) => queued !== key) }
+  if (playsAfterWrap(w, key, info)) next.order = shuffledOrder(w.rows, key, w.shuffle, info, random)
+  next.place = key
+  return next
+}
+
+/** Rows come back from the snapshot. What is playing, the modes, and marks used since stay. */
+function restore(w: Working, snapshot: Working, info: TrackLookup, random: () => number): Working {
+  const known = new Set(keysOf(snapshot.rows))
+  const present = new Set(keysOf(w.rows))
+  const returning = (key: string) => !present.has(key)
+  const has = (key: string | null): key is string => key !== null && known.has(key)
+
+  // With nothing marked, the snapshot's current row is the one that was playing when it was taken.
+  const current = w.current === null ? snapshot.current : has(w.current) ? w.current : null
+  // A removal may have moved the place back. Unless the order has gone on since, undo that too.
+  const movedBack = snapshot.place !== null && returning(snapshot.place) && w.place !== w.current
+  const place = has(w.place) && !movedBack ? w.place : snapshot.place
+  const stillQueued = new Set(w.queue)
+  const queue = snapshot.queue.filter((key) => returning(key) || stillQueued.has(key))
+  const queued = new Set(queue)
+  queue.push(...w.queue.filter((key) => has(key) && !queued.has(key)))
+  let stopAfter = has(w.stopAfter) ? w.stopAfter : null
+  if (stopAfter === null && snapshot.stopAfter !== null && returning(snapshot.stopAfter)) {
+    stopAfter = snapshot.stopAfter
+  }
+  const history = w.history.filter(has)
+  // A save made since the snapshot stays.
+  const saved = w.loadedFrom !== null && w.loadedFrom.playlistId === snapshot.loadedFrom?.playlistId ? w : snapshot
+
+  const restored: Working = {
+    ...w,
+    rows: snapshot.rows,
+    current,
+    place,
+    queue,
+    stopAfter,
+    history: history.length ? history : snapshot.history,
+    loadedFrom: saved.loadedFrom,
+    savedIds: saved.savedIds,
+  }
+  return withRows(restored, snapshot.rows, () =>
+    snapshot.shuffle === w.shuffle
+      ? snapshot.order
+      : shuffledOrder(snapshot.rows, current, w.shuffle, info, random),
+  )
+}
+
+/** Returns a new state, or `w` itself when the action changes nothing. Never changes `w`. */
+export function apply(w: Working, a: Action, info: TrackLookup, random: () => number): Working {
+  switch (a.type) {
+    case 'append':
+      return add(w, a.trackIds, false, info, random)
+    case 'insertAfterCurrent':
+      return add(w, a.trackIds, true, info, random)
+    case 'replace':
+      return replace(w, a.trackIds, a.loadedFrom, info, random)
+    case 'remove':
+      return remove(w, a.keys)
+    case 'move':
+      return move(w, a.keys, a.before)
+    case 'sort':
+      return sort(w, a.by, a.descending, info)
+    case 'clear':
+      return w.rows.length === 0 && w.loadedFrom === null
+        ? w
+        : { ...emptyWorking(), repeat: w.repeat, shuffle: w.shuffle }
+    case 'toggleQueue':
+      return toggleQueue(w, a.keys)
+    case 'setStopAfter':
+      if (a.key === w.stopAfter || (a.key !== null && !w.rows.some((row) => row.key === a.key))) return w
+      return { ...w, stopAfter: a.key }
+    case 'useStopAfter':
+      return w.stopAfter !== null && w.stopAfter === w.current ? { ...w, stopAfter: null } : w
+    case 'setRepeat':
+      return a.repeat === w.repeat ? w : { ...w, repeat: a.repeat }
+    case 'setShuffle': {
+      if (a.shuffle === w.shuffle) return w
+      if (a.shuffle === 'off') return { ...w, shuffle: a.shuffle, order: keysOf(w.rows) }
+      const order = shuffledOrder(w.rows, w.current, a.shuffle, info, random)
+      return { ...w, shuffle: a.shuffle, order, place: w.current }
+    }
+    case 'setCurrent':
+      return setCurrent(w, a.key, a.back ?? false, info, random)
+    case 'markSaved':
+      return { ...w, loadedFrom: { ...a.loadedFrom }, savedIds: [...a.trackIds] }
+    case 'restore':
+      return restore(w, a.snapshot, info, random)
+  }
+}
