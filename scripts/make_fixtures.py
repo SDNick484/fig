@@ -107,9 +107,9 @@ FIXTURES: list[Fixture] = [
     Fixture("Loose/untagged.mp3", "mp3", 1.0, features=frozenset({"untagged"})),
 ]  # fmt: skip
 
-# The first and the last song are long enough to do something while they play, and the browser
-# gets them as they are. The middle one ends soon, and is always converted, because fig asks no
-# browser about AIFF. All are under 31 seconds, so each counts as played when it ends.
+# Of Low Tide, the first and the last song are long enough to do something while they play, and the
+# browser gets them as they are. The middle one ends soon, and is always converted, because fig asks
+# no browser about AIFF. All are under 31 seconds, so each counts as played when it ends.
 SMOKE: list[Fixture] = _album(
     "Jordan Vale/Low Tide",
     "Jordan Vale",
@@ -121,6 +121,15 @@ SMOKE: list[Fixture] = _album(
         _track("02 Lantern.aiff", "aiff", 6.0, "Lantern"),
         _track("03 Meadow.mp3", "mp3", 25.0, "Meadow"),
     ],
+) + _album(
+    # For the endless playlist: more songs than the 16 it starts with, so that each song change
+    # makes it longer, and short, so that the changes come soon. The album has no cover.
+    "Robin Reed/Short Walks",
+    "Robin Reed",
+    "Short Walks",
+    2020,
+    "Signal",
+    [_track(f"{n:02} Walk.mp3", "mp3", 4.0, f"Walk {n:02}") for n in range(1, 21)],
 )
 
 LYRICS = "First line\nSecond line"

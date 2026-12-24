@@ -1,12 +1,14 @@
 """GET /api/history."""
 
 import time
+from functools import partial
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tests.factories import make_profile, make_track
+from tests.timing import quick
 
 
 @pytest.fixture
@@ -178,8 +180,5 @@ def test_history_of_100_000_plays_is_quick(
 
     for by in ("play", "track", "artist", "album"):
         for query in (f"by={by}", f"by={by}&since=0&offset=500&limit=200"):
-            started = time.perf_counter()
-            body = history(client, who, query)
-            seconds = time.perf_counter() - started
+            body = quick(partial(history, client, who, query), 0.3, query)
             assert body["items"]
-            assert seconds < 0.3, f"{query}: {seconds:.3f} s"

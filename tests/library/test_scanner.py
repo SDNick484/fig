@@ -991,7 +991,9 @@ def test_the_timer(db: Database) -> None:
             return super().get(kind, key)
 
     queue, watched = JobQueue(db), Watched(db)
-    timer = ScanTimer(watched, minutes=0.001 / 60)
+    # Long enough to leave the database free now and then. With a slow disk, a timer that writes
+    # all the time keeps others waiting for longer than they do.
+    timer = ScanTimer(watched, minutes=0.05 / 60)
     timer.stop()  # nothing to stop
     timer.start()
     try:
@@ -1014,7 +1016,7 @@ def test_the_timer(db: Database) -> None:
     finally:
         timer.stop()
     looks = watched.looks
-    time.sleep(0.02)
+    time.sleep(0.15)
     assert watched.looks == looks
 
 

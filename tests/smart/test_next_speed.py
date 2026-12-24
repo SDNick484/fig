@@ -1,11 +1,12 @@
 """The next songs come in under 300 ms with 15,000 tracks."""
 
-import time
+from functools import partial
 
 from fastapi.testclient import TestClient
 
 from tests.factories import make_profile, make_track
 from tests.smart.helpers import rules
+from tests.timing import quick
 
 
 def test_next_is_quick(client: TestClient) -> None:
@@ -22,9 +23,6 @@ def test_next_is_quick(client: TestClient) -> None:
         # The longest lists, and every match in one of them, so that both queries run.
         for upcoming, recent in ((tracks[:15], tracks[15:1015]), (tracks[1000:], tracks[:1000])):
             ask = {"count": 50, "upcoming": upcoming, "recent": recent}
-            started = time.perf_counter()
-            reply = client.post(url, json=ask, headers=headers)
-            seconds = time.perf_counter() - started
+            reply = quick(partial(client.post, url, json=ask, headers=headers), 0.3, name)
             assert reply.status_code == 200, reply.text
             assert len(reply.json()["trackIds"]) == 50
-            assert seconds < 0.3, f"{name}: {seconds:.3f} s"

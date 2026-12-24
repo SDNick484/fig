@@ -106,6 +106,12 @@ select {
   background: var(--paper);
 }
 
+/* The browser's own gray is hard to read on the dark ground. */
+::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
 input[type='checkbox'],
 input[type='radio'] {
   min-height: 0;

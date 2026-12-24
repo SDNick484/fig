@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { expect, test as base, type ConsoleMessage, type Page } from '@playwright/test'
+import { expectReadable } from './contrast'
 
 /** Each worker, so each browser and size, has a server of its own that has never been used. */
 async function startServer(): Promise<{ address: string; stop: () => Promise<void> }> {
@@ -33,12 +34,20 @@ async function startServer(): Promise<{ address: string; stop: () => Promise<voi
 }
 
 /**
- * The one console error that is allowed. A song without a cover is answered with 404, by design,
- * and the page then shows an empty square. Browsers log each 404, and no page can prevent it.
+ * The console errors that are allowed. Browsers log each refused request, and no page can prevent
+ * it. A song without a cover is answered with 404, by design, and the page then shows an empty
+ * square. And on a server that cannot search for covers, the Covers screen asks and says in words
+ * that it cannot: its routes are not there, or they refuse with 409.
  */
-const isMissingCover = (message: ConsoleMessage) =>
-  /^Failed to load resource:.* 404 /.test(message.text()) &&
-  /\/api\/covers\/\d+\?size=\d+$/.test(message.location().url)
+function isExpectedRefusal(message: ConsoleMessage) {
+  const status = /^Failed to load resource:.* (404|409) /.exec(message.text())?.[1]
+  const { url } = message.location()
+  if (/\/api\/cover-lookup$/.test(url)) return status !== undefined
+  return (
+    status === '404' &&
+    /\/api\/(covers\/\d+\?size=\d+(&v=\d+)?|albums\/\d+\/cover-candidates)$/.test(url)
+  )
+}
 
 const test = base.extend<{ streams: string[] }, { server: string }>({
   server: [
@@ -66,7 +75,7 @@ const test = base.extend<{ streams: string[] }, { server: string }>({
       })
       context.on('weberror', (error) => problems.push(`page error: ${error.error().stack}`))
       context.on('console', (message) => {
-        if (message.type() !== 'error' || isMissingCover(message)) return
+        if (message.type() !== 'error' || isExpectedRefusal(message)) return
         problems.push(`console error: ${message.text()} (${message.location().url})`)
       })
       await provide(streams)
@@ -117,14 +126,70 @@ async function expectToastInTheClear(page: Page, message: string) {
   }).toPass({ timeout: 3000 })
 }
 
+/** The saved and smart playlists. The phone reaches them from the collection. */
+async function showPlaylists(page: Page) {
+  const tab = page.getByRole('tab', { name: 'Playlists', exact: true })
+  if (await tab.isVisible()) return tab.tap()
+  await show(page, 'Collection')
+  await page.getByRole('button', { name: 'Playlists', exact: true }).tap()
+}
+
 async function createProfile(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Name' }).fill(name)
   await page.getByRole('button', { name: 'Create profile' }).tap()
 }
 
+/** A new listener on a new device, whether or not others have used this server. */
+async function arrive(page: Page, name: string) {
+  await page.goto('/')
+  const field = page.getByRole('textbox', { name: 'Name' })
+  const another = page.getByRole('button', { name: 'New profile' })
+  await expect(field.or(another)).toBeVisible()
+  if (await another.isVisible()) await another.tap()
+  await createProfile(page, name)
+  await page.getByRole('button', { name: /^Just me/ }).tap()
+}
+
 async function switchProfile(page: Page, from: string) {
   await page.getByRole('button', { name: `Profile: ${from}` }).tap()
   await page.getByRole('menuitem', { name: 'Switch profile' }).tap()
+}
+
+async function openSettings(page: Page, profile: string) {
+  await page.getByRole('button', { name: `Profile: ${profile}` }).tap()
+  await page.getByRole('menuitem', { name: 'Settings' }).tap()
+}
+
+/** Makes the smart playlist of the short songs, and leaves the list of playlists in view. */
+async function createSignals(page: Page, whileEditing?: () => Promise<void>) {
+  await showPlaylists(page)
+  await page.getByRole('button', { name: 'New smart playlist' }).tap()
+  const editor = page.getByRole('dialog', { name: 'New smart playlist' })
+  await editor.getByRole('textbox', { name: 'Name' }).fill('Signals')
+  const add = editor.getByRole('button', { name: 'Add rule' })
+  if ((await editor.getByRole('combobox', { name: 'Field of rule 1' }).count()) === 0) await add.tap()
+  await editor.getByRole('combobox', { name: 'Field of rule 1' }).selectOption({ label: 'Genre' })
+  await editor.getByRole('textbox', { name: 'Value' }).fill('Signal')
+  await expect(editor).toContainText('20 tracks')
+  await whileEditing?.()
+  await editor.getByRole('button', { name: 'Save', exact: true }).tap()
+  await expect(editor).toHaveCount(0)
+}
+
+async function playEndlessly(page: Page) {
+  await page.getByRole('button', { name: 'Actions for Signals' }).tap()
+  await page.getByRole('menuitem', { name: 'Play endlessly' }).tap()
+  await expect(player(page)).toContainText(/Walk \d\d, Robin Reed/)
+}
+
+/** The number of rows, and the number of the row that plays, as the list shows them. */
+async function counts(page: Page) {
+  const footer = await page.locator('.fig-playlist-footer').innerText()
+  const mark = current(page).locator('.fig-playlist-mark')
+  return {
+    rows: Number(/(\d+) tracks?/.exec(footer)?.[1]),
+    playing: Number(await mark.innerText({ timeout: 1000 })),
+  }
 }
 
 async function appendAlbum(page: Page) {
@@ -230,4 +295,157 @@ test('listen as two people', async ({ page, streams }) => {
     await press(page, 'Play')
     await expectToMove(page)
   })
+})
+
+test('an endless playlist is topped up, and gives back the one before', async ({ page }) => {
+  await arrive(page, 'Endless')
+  await appendAlbum(page)
+  await playLantern(page)
+  await createSignals(page)
+  await playEndlessly(page)
+  await show(page, 'Playlist')
+  const bar = page.getByRole('group', { name: 'Endless playlist' })
+  await expect(bar).toContainText('Signals, endless')
+  const footer = page.locator('.fig-playlist-footer')
+  // The one playing and 15 that follow.
+  await expect(footer).toContainText('16 tracks')
+
+  // The songs end by themselves. Each one that follows adds a song, and the played ones stay, up
+  // to five: 19 rows are three changes. A slow machine may look late, when there are 21.
+  await expect(footer).toContainText(/(19|20|21) tracks/, { timeout: 60_000 })
+  await press(page, 'Pause')
+  // The fourth song or a later one plays, and 15 follow it once more.
+  await expect(async () => {
+    const { rows, playing } = await counts(page)
+    expect(playing).toBeGreaterThanOrEqual(4)
+    expect(rows).toBe(playing + 15)
+  }).toPass()
+
+  await bar.getByRole('button', { name: 'More for the endless playlist' }).tap()
+  await page.getByRole('menuitem', { name: 'Go back' }).tap()
+  await expect(bar).toHaveCount(0)
+  await expect(rows(page)).toHaveText([/Harbor/, /Lantern/, /Meadow/])
+  await expect(current(page)).toContainText('Lantern')
+  await expectSong(page, 'Lantern')
+})
+
+/** A plain orange square, as a photo of a record sleeve would come from the device. */
+async function orangeImage(page: Page) {
+  const url = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 400
+    const paint = canvas.getContext('2d')!
+    paint.fillStyle = 'rgb(240, 130, 20)'
+    paint.fillRect(0, 0, 400, 400)
+    return canvas.toDataURL('image/png')
+  })
+  return { name: 'sleeve.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1]!, 'base64') }
+}
+
+/** The cover beside the song that plays is the orange one. */
+async function expectOrangeCover(page: Page) {
+  await show(page, 'Context')
+  const image = nowPlaying(page).getByRole('button', { name: 'Show a larger cover' }).locator('img')
+  const near = async () =>
+    image.evaluate((element: HTMLImageElement) => {
+      if (!element.complete || element.naturalWidth === 0) return 'not loaded'
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const paint = canvas.getContext('2d')!
+      paint.drawImage(element, 0, 0, 1, 1)
+      const [r, g, b] = paint.getImageData(0, 0, 1, 1).data
+      // The server may save it in a format that shifts colors a little.
+      const off = Math.abs(r! - 240) + Math.abs(g! - 130) + Math.abs(b! - 20)
+      return off < 30 ? 'orange' : `rgb(${r}, ${g}, ${b})`
+    })
+  await expect.poll(near).toBe('orange')
+}
+
+test('an uploaded cover shows in the player, also after a reload', async ({ page }) => {
+  await arrive(page, 'Covers')
+  await createSignals(page)
+  await playEndlessly(page)
+  await press(page, 'Pause')
+  // A normal playlist with one song of the album without a cover, so that it stays the one shown.
+  await show(page, 'Playlist')
+  await page.getByRole('button', { name: 'Stop adding' }).tap()
+  await show(page, 'Context')
+  await expect(nowPlaying(page)).toContainText('Short Walks')
+  await expect(nowPlaying(page).getByRole('button', { name: 'Show a larger cover' })).toHaveCount(0)
+
+  await nowPlaying(page).getByRole('button', { name: 'Actions for the song playing' }).tap()
+  await page.getByRole('menuitem', { name: 'Change cover' }).tap()
+  const covers = page.getByRole('dialog', { name: 'Covers' })
+  await expect(covers).toContainText('No cover yet')
+  await covers.getByLabel('Image to upload').setInputFiles(await orangeImage(page))
+  await expect(covers).toContainText('Chosen by hand')
+  await covers.getByRole('button', { name: 'Close covers' }).tap()
+  await expectOrangeCover(page)
+
+  await page.reload()
+  await expect(player(page)).toContainText('Robin Reed')
+  await expectOrangeCover(page)
+})
+
+test('text is readable in both themes', async ({ page }) => {
+  await page.goto('/')
+  const gate = page.getByRole('dialog')
+  const field = page.getByRole('textbox', { name: 'Name' })
+  await expect(field.or(page.getByRole('button', { name: 'New profile' }))).toBeVisible()
+  await expectReadable(page, 'who is listening', gate)
+  await arrive(page, 'Colors')
+
+  await appendAlbum(page)
+  await expectReadable(page, 'playlist, with a message')
+  await playLantern(page)
+  await expectReadable(page, 'playlist, with a current row')
+  await show(page, 'Collection')
+  await expectReadable(page, 'collection')
+
+  await show(page, 'Context')
+  await expect(nowPlaying(page)).toContainText('Lantern')
+  await expectReadable(page, 'context, music')
+  for (const name of ['Lyrics', 'Wiki']) {
+    await page.getByRole('tab', { name, exact: true }).tap()
+    const panel = page.getByRole('tabpanel', { name, exact: true })
+    await expect(panel).toContainText(/\w{4}/)
+    await expect(panel.getByText(/^Loading/)).toHaveCount(0)
+    await expectReadable(page, `context, ${name}`)
+  }
+
+  await createSignals(page, () =>
+    expectReadable(page, 'smart playlist editor', page.getByRole('dialog')),
+  )
+  await expectReadable(page, 'playlists')
+  await page.getByRole('button', { name: 'Actions for Signals' }).tap()
+  await expectReadable(page, 'open menu', page.getByRole('menu'))
+  await page.keyboard.press('Escape')
+
+  await playEndlessly(page)
+  await show(page, 'Playlist')
+  await press(page, 'Next')
+  await expect(page.locator('.fig-dynamic-played')).not.toHaveCount(0)
+  await press(page, 'Pause')
+  await expectReadable(page, 'endless playlist, with a played row')
+
+  await openSettings(page, 'Colors')
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await expect(settings).toContainText('Streaming quality')
+  await expect(settings.getByText(/^Loading/)).toHaveCount(0)
+  await expectReadable(page, 'settings', settings)
+  await settings.getByRole('button', { name: 'Close settings' }).tap()
+
+  await show(page, 'Context')
+  await page.getByRole('tab', { name: 'Music', exact: true }).tap()
+  await nowPlaying(page).getByRole('button', { name: 'Actions for the song playing' }).tap()
+  await page.getByRole('menuitem', { name: 'Change cover' }).tap()
+  const covers = page.getByRole('dialog', { name: 'Covers' })
+  await expect(covers.getByRole('button', { name: 'Upload', exact: true })).toBeVisible()
+  await expect(covers.getByText(/^(Loading|Searching…)/)).toHaveCount(0)
+  await expectReadable(page, 'covers, an album', covers)
+  const back = covers.getByRole('button', { name: 'Back to albums' })
+  if (await back.isVisible()) await back.tap()
+  await covers.getByRole('checkbox', { name: 'Show all albums' }).check()
+  await expect(covers.getByRole('list', { name: 'Albums' })).toContainText('Low Tide')
+  await expectReadable(page, 'covers, the list', covers)
 })
