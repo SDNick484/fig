@@ -8,3 +8,4 @@ One line per change, added at the end of this file.
 - Frontend shell: the layouts for desktop, tablet, and phone, the API client, and the shared lists, menus, stars, and messages.
 - Saved playlists API, and a server copy of each device's working state.
 - Play and skip recording, scores, ratings, and the Music context API.
+- Filter language: the collection filter grammar, compiled to parameterized SQL, ignoring case and accents.
