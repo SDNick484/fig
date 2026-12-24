@@ -1,0 +1,207 @@
+/* The Music context tab: a column of boxes, as in layout A of the mockup. */
+
+.fig-music {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  padding: 12px;
+}
+
+.fig-music p {
+  margin: 0;
+}
+
+.fig-music .fig-box-head,
+.fig-music-about,
+.fig-music-name {
+  overflow-wrap: anywhere;
+}
+
+.fig-music-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.fig-music-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+}
+
+.fig-music-cover {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--stripe);
+}
+
+.fig-music-cover > img,
+.fig-music-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fig-music-about {
+  flex: 1;
+  min-width: 140px;
+}
+
+.fig-music-title {
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.fig-music-by {
+  color: var(--ink-soft);
+}
+
+.fig-music-about > .fig-music-by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.fig-music-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  width: 100%;
+  margin: 0;
+}
+
+.fig-music-facts > dt {
+  color: var(--ink-soft);
+}
+
+.fig-music-facts > dd {
+  margin: 0;
+}
+
+/* The hidden term takes no cell, and the count spans both columns. */
+.fig-music-facts > .fig-music-plays {
+  grid-column: 1 / -1;
+}
+
+.fig-music-score {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.fig-music-meter {
+  display: inline-block;
+  overflow: hidden;
+  width: 48px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.fig-music-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--bar);
+}
+
+.fig-music-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two classes, to win over .fig-row wherever theme.css is loaded. */
+.fig-music-list .fig-row {
+  gap: 6px;
+  padding-right: 0;
+}
+
+.fig-music-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 3px 0;
+}
+
+.fig-music-number {
+  flex: none;
+  min-width: 2ch;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.fig-music-actions {
+  display: inline-flex;
+  flex: none;
+}
+
+.fig-music-albums > :nth-child(even) > .fig-row {
+  background: var(--stripe);
+}
+
+.fig-music-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.fig-music-chevron {
+  width: 14px;
+  height: 14px;
+}
+
+[aria-expanded='true'] > .fig-music-chevron {
+  rotate: 90deg;
+}
+
+.fig-music-toggle > .fig-music-thumb {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 3px;
+  background: var(--context);
+}
+
+.fig-music-tracks {
+  border-block: 1px solid var(--line);
+}
+
+.fig-music-tracks > .fig-row {
+  padding-left: 22px;
+}
+
+.fig-music-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(27 40 64 / 88%);
+  cursor: zoom-out;
+}
+
+.fig-music-overlay > img {
+  max-width: 100%;
+  max-height: 100%;
+}
