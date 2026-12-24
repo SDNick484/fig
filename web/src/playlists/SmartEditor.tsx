@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { api, ApiError, profileId } from '../api/client'
 import type { Track } from '../api/types'
 import { layoutKind } from '../layout/panes'
@@ -487,7 +487,9 @@ export function SmartEditor({ session, onSaved }: { session: Session; onSaved: (
   const full = layoutKind.value === 'phone'
   const { draft, saving } = session
 
-  useEffect(() => {
+  // Before the panel is painted. Later, it could take the focus from a field that was touched at
+  // once, and what is typed would be lost.
+  useLayoutEffect(() => {
     panel.current?.focus()
   }, [])
   useEffect(() => {
