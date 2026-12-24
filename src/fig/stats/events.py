@@ -36,10 +36,11 @@ def _apply(conn: sqlite3.Connection, profile_id: int, event: PlayEventModel, now
     played = event.kind == "play"
     fraction = 1.0 if played else min(max(event.fraction, 0.0), 1.0)
     at = int(min(max(event.at, 0), now))
+    started = None if event.started_at is None else int(min(max(event.started_at, 0), at))
     added = conn.execute(
-        "INSERT INTO plays (profile_id, event_id, track_id, kind, fraction, at)"
-        " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-        (profile_id, event.id, event.track_id, event.kind, fraction, at),
+        "INSERT INTO plays (profile_id, event_id, track_id, kind, fraction, at, started_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        (profile_id, event.id, event.track_id, event.kind, fraction, at, started),
     ).rowcount
     if not added:
         return

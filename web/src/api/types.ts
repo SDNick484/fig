@@ -10,7 +10,7 @@ interface Track { id: number; title: string; artist: string; albumArtist: string
 interface AlbumRef { album: string; albumArtist: string; year: number | null;
   trackCount: number; coverTrackId: number }
 interface PlayEvent { id: string; trackId: number; kind: 'play' | 'skip';
-  fraction: number; at: number }
+  fraction: number; at: number; startedAt?: number }
 interface Profile { id: number; name: string; color: string; settings: ProfileSettings }
 interface ProfileSettings { moodbarStyle: 'normal' | 'angry' | 'frozen' | 'happy' | 'system' }
 

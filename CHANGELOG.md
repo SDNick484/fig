@@ -51,3 +51,4 @@ One line per change, added at the end of this file.
 - Library scanner: finds new, changed, moved, and missing files at startup, on an interval, and on request, without losing history when the share goes away.
 - On a phone, messages appear above the player and the playlist's footer, and no longer cover their buttons.
 - Browser smoke test: `make smoke` and a CI job play generated songs in Chromium and WebKit, at iPad and phone sizes, against the real server.
+- Play start: each play and skip records when its sound first moved (startedAt), stored as a whole number that is never later than its time; events from before it are still sent.
