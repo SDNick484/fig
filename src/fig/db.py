@@ -11,6 +11,8 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from fig.text import register_functions
+
 MIGRATIONS = Path(__file__).parent / "migrations"
 _MIGRATION_NAME = re.compile(r"(\d{4})_\w+\.sql")
 
@@ -27,6 +29,7 @@ class Database:
         )
         try:
             conn.row_factory = sqlite3.Row
+            register_functions(conn)
             conn.execute("PRAGMA busy_timeout = 5000")
             conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA foreign_keys = ON")
