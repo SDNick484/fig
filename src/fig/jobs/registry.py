@@ -12,6 +12,7 @@ HANDLERS: dict[str, str] = {
     "scan": "fig.library.scanner:run_scan",
     "cover_check": "fig.covers.albums:run_check",
     "listenbrainz": "fig.listenbrainz.job:run",
+    "cover_lookup": "fig.covers.lookup_job:run_lookup",
 }
 
 

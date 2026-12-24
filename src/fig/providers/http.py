@@ -159,7 +159,11 @@ class Limits:
             raise Unavailable("backing off", remaining)
 
     def wait(
-        self, intervals: Mapping[str, float], also: Iterable[str] = (), patient: bool = False
+        self,
+        intervals: Mapping[str, float],
+        also: Iterable[str] = (),
+        patient: bool = False,
+        check: Callable[[], None] | None = None,
     ) -> None:
         """Take the next slot that is free for every key, and sleep until it.
 
@@ -168,10 +172,15 @@ class Limits:
         A patient caller lets others go first: it takes no slot ahead of its time, only
         one that is free when it is due. Others take theirs at once, so while one of them
         waits, there is none. It waits for up to PATIENT_WAIT instead of MAX_WAIT.
+
+        `check` runs before each try to take a slot, for a patient caller about once a
+        second, and may raise to give up. No lock is held then.
         """
         keys = (*intervals, *also)
         give_up = self._clock() + (PATIENT_WAIT if patient else MAX_WAIT)
         while True:
+            if check is not None:
+                check()
             with self._times() as times:
                 now = self._clock()
                 self._check_blocked(times, keys, now)
@@ -277,6 +286,7 @@ class ProviderHttp:
         enabled: bool = True,
         now: Callable[[], float] = time.time,
         patient: bool = False,
+        check: Callable[[], None] | None = None,
     ) -> None:
         self._transport = transport
         self._limits = limits
@@ -285,6 +295,7 @@ class ProviderHttp:
         self._enabled = enabled
         self._now = now
         self._patient = patient
+        self._check = check
 
     def get(self, url: str, params: Mapping[str, str | int] | None = None) -> httpx.Response:
         """GET a public HTTPS URL and return the response with its whole body.
@@ -315,7 +326,7 @@ class ProviderHttp:
         if first:
             intervals[self._key] = self._min_interval
         # A redirect is part of the same request, so the provider's interval passed.
-        self._limits.wait(intervals, also=(self._key,), patient=self._patient)
+        self._limits.wait(intervals, also=(self._key,), patient=self._patient, check=self._check)
         # A request built here has no cookie jar and none of a client's headers.
         request = httpx.Request(
             "GET",

@@ -23,6 +23,7 @@ SOURCE = "coverartarchive"
 _ARCHIVE = "https://coverartarchive.org"
 _SEARCH = "https://musicbrainz.org/ws/2/release-group/"
 _MOST_RESULTS = 100
+SMALL, LARGE = 250, 1200  # sizes of an image, in pixels
 _ID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 # MusicBrainz writes typographic apostrophes, quotes, and hyphens. Tags often do not.
 _PLAIN = str.maketrans(
@@ -85,6 +86,21 @@ def _best_match(groups: list[dict[str, Any]], album: str, artist: str) -> str | 
     return best.pop() if len(best) == 1 else None
 
 
+def front_image(http: ProviderHttp, entity: str, mbid: str, size: int) -> bytes | None:
+    """The front cover of a "release" or a "release-group", or None if it has none.
+
+    `mbid` must be a MusicBrainz ID, because it becomes part of the address. The sizes
+    are 250, 500, and 1200 pixels.
+    """
+    if not _ID.fullmatch(mbid):
+        raise ValueError("not a MusicBrainz ID")
+    response = http.get(f"{_ARCHIVE}/{entity}/{mbid}/front-{size}")
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    return response.content
+
+
 class CoverArtArchive:
     name = SOURCE
     kind = "cover"
@@ -109,11 +125,9 @@ class CoverArtArchive:
             group = self._search(http, album, artist)
             ids = [] if group is None else [("release-group", group)]
         for entity, mbid in ids:
-            response = http.get(f"{_ARCHIVE}/{entity}/{mbid}/front-1200")
-            if response.status_code == 404:
-                continue
-            response.raise_for_status()
-            return Found(CoverPayload(response.content, SOURCE))
+            image = front_image(http, entity, mbid, LARGE)
+            if image is not None:
+                return Found(CoverPayload(image, SOURCE))
         return NotFound()
 
     def _search(self, http: ProviderHttp, album: str, artist: str) -> str | None:

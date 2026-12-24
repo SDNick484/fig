@@ -9,7 +9,9 @@ within a process.
 
 With patient=True, requests let those of other services go first and wait longer for
 their turn: up to a minute for each request. That is for background work, not for a
-route.
+route. `check` runs before each request and about once a second during such a wait. To
+end the lookup, it raises a BaseException that is not an Exception: any other counts as
+a provider that failed.
 
 Both `lookup` and ProviderHttp block, so call them from `def` routes or job handlers,
 never from `async def`.
@@ -85,6 +87,7 @@ class ProviderService:
         shared: Shared | None = None,
         now: Callable[[], float] = time.time,
         patient: bool = False,
+        check: Callable[[], None] | None = None,
     ) -> None:
         if providers is None:
             providers = cast("list[Provider[Any]]", load_providers())
@@ -96,6 +99,7 @@ class ProviderService:
         self._shared = shared or _shared_for(settings.data_dir)
         self._now = now
         self._patient = patient
+        self._check = check
 
     def http(self, name: str, min_interval: float = 0.0) -> ProviderHttp:
         """For a request outside `lookup`, such as a thumbnail, under the same rules.
@@ -110,6 +114,7 @@ class ProviderService:
             enabled=self._settings.providers_enabled,
             now=self._now,
             patient=self._patient,
+            check=self._check,
         )
 
     def lookup(self, kind: str, query: TrackQuery) -> Result[Any]:
