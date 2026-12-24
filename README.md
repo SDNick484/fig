@@ -7,9 +7,9 @@ reads, and listen in a browser.
 fig is inspired by Amarok 1.4. It is not affiliated with Amarok or KDE, and it
 uses none of their artwork, icons, or logos.
 
-**Status: in development.** There is nothing to use yet. The design is in
-[docs/spec.md](docs/spec.md), and the plan is in
-[docs/plans/fig-v1.md](docs/plans/fig-v1.md).
+**Status: 0.1.0, the first release.** To run it, see [docs/install.md](docs/install.md).
+The design is in [docs/spec.md](docs/spec.md) and
+[docs/spec-phase-2.md](docs/spec-phase-2.md). Gapless playback is still to come.
 
 > **Never expose fig to the internet by port forwarding.** It trusts the local
 > network and has no login of its own. For access away from home, put it behind

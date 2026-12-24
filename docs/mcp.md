@@ -30,8 +30,7 @@ every tool answers with how to set it, and with no data.
 - fig runs as in [install](install.md), and you reach it through a Cloudflare
   Tunnel with Access.
 - `FIG_ACCESS_TEAM_DOMAIN` and `FIG_ACCESS_AUDIENCE` are set in `fig.env`.
-- Your fig release is newer than 0.1.0, which has no MCP service. Update first,
-  as in [updating](install.md#updating). To run a checkout instead, build both
+- You run a release, 0.1.0 or later. To run a checkout instead, build both
   images yourself, in the `deploy` folder:
 
   ```sh
