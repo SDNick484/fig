@@ -27,3 +27,4 @@ One line per change, added at the end of this file.
 - Collection pane: the library as a tree grouped up to three levels, with a filter, and append, queue, play now, replace playlist, and drag to the playlist.
 - Profiles and settings: choose who is listening, shared devices, and settings for streaming, the moodbar, the profile, and the library.
 - Local covers: art from the file or its folder, at `/api/covers/{trackId}`.
+- Lyrics API: synced and plain lyrics from tags, from `.lrc` and `.txt` files beside a song, and from providers.
