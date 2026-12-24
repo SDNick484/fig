@@ -74,6 +74,27 @@ test('sends an added event as it is, and removes it once accepted', async () => 
   expect(stored()).toEqual([])
 })
 
+test('sends events stored before startedAt existed, as they were stored', async () => {
+  const old: PlayEvent = { id: 'old', trackId: 1, kind: 'play', fraction: 1, at: 100 }
+  store.setItem('fig.outbox', JSON.stringify([{ profileId: 3, event: old }]))
+  const bodies: unknown[] = []
+  const box = new Outbox({
+    storage: store,
+    timers,
+    page,
+    request: (_path, init) => {
+      bodies.push(init.body)
+      return accept(['old', 'new'])
+    },
+  })
+  boxes.push(box)
+  box.add({ ...event('new'), startedAt: 90 }, 3)
+  await settle()
+  expect(bodies).toEqual([{ events: [old, { ...event('new'), startedAt: 90 }] }])
+  expect(Object.keys((bodies[0] as { events: PlayEvent[] }).events[0]!)).not.toContain('startedAt')
+  expect(stored()).toEqual([])
+})
+
 test('survives a reload', async () => {
   answer = fail()
   outbox().add(event('a'), 3)

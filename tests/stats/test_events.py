@@ -38,6 +38,13 @@ def plays(store: Database) -> list[tuple[object, ...]]:
         return sorted(tuple(row) for row in rows)
 
 
+def times(store: Database) -> list[tuple[object, ...]]:
+    """The times of each play as (at, started_at), sorted by event."""
+    with store.read() as conn:
+        rows = conn.execute("SELECT event_id, at, started_at FROM plays ORDER BY event_id")
+        return [(at, started) for _, at, started in rows]
+
+
 def test_a_play_counts_in_full(
     client: TestClient, alex: Headers, add_track: Callable[..., int], stats_of: StatsOf
 ) -> None:
@@ -181,6 +188,37 @@ def test_a_fraction_is_clamped(
     assert stats_of(alex, track)["score"] == stored * 50
 
 
+def test_a_start_is_stored_as_a_whole_number(
+    client: TestClient, alex: Headers, add_track: Callable[..., int], store: Database
+) -> None:
+    track = add_track()
+    send(client, alex, event(track, "a", at=1000, startedAt=800.7))
+    assert times(store) == [(1000, 800)]
+
+
+def test_an_event_without_a_start_stores_null(
+    client: TestClient, alex: Headers, add_track: Callable[..., int], store: Database
+) -> None:
+    track = add_track()
+    send(client, alex, event(track, "a", at=1000))
+    send(client, alex, {**event(track, "b", at=1000), "startedAt": None})
+    assert times(store) == [(1000, None), (1000, None)]
+
+
+@pytest.mark.parametrize(("sent", "stored"), [(1500, 1000), (-20, 0), (0, 0), (1000, 1000)])
+def test_a_start_is_clamped_to_the_range(
+    client: TestClient,
+    alex: Headers,
+    add_track: Callable[..., int],
+    store: Database,
+    sent: float,
+    stored: int,
+) -> None:
+    track = add_track()
+    send(client, alex, event(track, "a", at=1000, startedAt=sent))
+    assert times(store) == [(1000, stored)]
+
+
 @pytest.mark.parametrize("ident", ["a", "A-z_09", "x" * 64])
 def test_good_ids(
     client: TestClient, alex: Headers, add_track: Callable[..., int], ident: str
@@ -212,6 +250,11 @@ BAD = [
     {"at": None},
     {"at": math.nan},
     {"at": math.inf},
+    {"startedAt": "800"},
+    {"startedAt": True},
+    {"startedAt": math.nan},
+    {"startedAt": math.inf},
+    {"startedAt": -math.inf},
 ]
 
 

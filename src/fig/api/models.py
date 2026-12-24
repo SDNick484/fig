@@ -60,6 +60,8 @@ class PlayEventModel(ApiModel):
     kind: Literal["play", "skip"]
     fraction: float = Field(strict=True, allow_inf_nan=False)
     at: float = Field(strict=True, allow_inf_nan=False)  # Unix seconds
+    # When the sound first moved. Older clients do not send it.
+    started_at: float | None = Field(default=None, strict=True, allow_inf_nan=False)
 
 
 class ProfileSettingsModel(ApiModel):

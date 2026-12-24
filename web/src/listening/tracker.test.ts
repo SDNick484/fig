@@ -49,7 +49,14 @@ describe('when a play counts', () => {
     tracker.start(7, 60_000)
     play(0, 31_000)
     expect(events).toEqual([
-      { id: '01'.repeat(16), trackId: 7, kind: 'play', fraction: 1, at: 1_000_031 },
+      {
+        id: '01'.repeat(16),
+        trackId: 7,
+        kind: 'play',
+        fraction: 1,
+        at: 1_000_031,
+        startedAt: 1_000_000,
+      },
     ])
   })
 
@@ -242,5 +249,96 @@ describe('the length the browser reports', () => {
     tracker.start(7, 0)
     play(0, 240_000, 1000)
     expect(kinds()).toEqual(['play'])
+  })
+})
+
+describe('when a play started', () => {
+  test('is the first tick that plays, in whole seconds', () => {
+    time = 1_000_000_999
+    tracker.start(7, 60_000)
+    tracker.tick(0, true)
+    time += 31_000
+    tracker.tick(31_000, true)
+    expect(events).toMatchObject([{ kind: 'play', startedAt: 1_000_000, at: 1_000_031 }])
+  })
+
+  test('is not set until the listen plays, when it starts paused', () => {
+    tracker.start(7, 60_000)
+    tracker.tick(0, false)
+    time += 5000
+    tracker.tick(0, false)
+    time += 5000
+    tracker.tick(0, true)
+    time += 31_000
+    tracker.tick(31_000, true)
+    expect(events).toMatchObject([{ kind: 'play', startedAt: 1_000_010 }])
+  })
+
+  test('is less the position change heard before the first tick that plays', () => {
+    time = 1_000_000_900
+    tracker.start(7, 60_000)
+    tracker.tick(30_000, false)
+    time += 1500
+    // The sound moved 1 s between the paused tick and this one.
+    tracker.tick(31_000, true)
+    time += 30_000
+    tracker.tick(61_000, true)
+    tracker.ended()
+    expect(events).toMatchObject([{ startedAt: 1_000_001 }])
+  })
+
+  test('is not moved by a seek made while paused', () => {
+    time = 1_000_000_000
+    tracker.start(7, 60_000)
+    tracker.tick(0, false)
+    time += 4000
+    tracker.tick(50_000, false)
+    time += 200
+    tracker.tick(50_200, true)
+    time += 31_000
+    tracker.tick(81_200, true)
+    tracker.ended()
+    expect(events).toMatchObject([{ startedAt: 1_000_004 }])
+  })
+
+  test('is never later than the play itself', () => {
+    tracker.start(7, 20_000)
+    tracker.tick(0, true)
+    tracker.ended()
+    expect(events).toMatchObject([{ kind: 'play', startedAt: 1_000_000, at: 1_000_000 }])
+  })
+
+  test('is its own for each listen of the same track', () => {
+    tracker.start(7, 60_000)
+    tracker.tick(0, true)
+    time += 40_000
+    tracker.ended()
+    time += 10_000
+    tracker.start(7, 60_000)
+    tracker.tick(0, true)
+    time += 40_000
+    tracker.ended()
+    expect(events.map((e) => e.startedAt)).toEqual([1_000_000, 1_000_050])
+  })
+
+  test('is sent with a skip that happened after it played', () => {
+    tracker.start(7, 200_000)
+    tracker.tick(0, true)
+    time += 10_000
+    tracker.tick(10_000, true)
+    tracker.leave(20_000)
+    expect(events).toMatchObject([{ kind: 'skip', startedAt: 1_000_000 }])
+  })
+
+  test('is left out when the listen never played', () => {
+    tracker.start(7, 60_000)
+    tracker.tick(0, false)
+    tracker.leave(0)
+    expect(events).toEqual([])
+    tracker.start(7, 20_000)
+    tracker.tick(0, false)
+    tracker.ended()
+    expect(events).toHaveLength(1)
+    expect(events[0]).not.toHaveProperty('startedAt')
   })
 })

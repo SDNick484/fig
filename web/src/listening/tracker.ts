@@ -26,6 +26,8 @@ interface Listen {
   counted: boolean
   /** What the last tick said. */
   last: { positionMs: number; at: number; playing: boolean } | null
+  /** When the sound first moved, in milliseconds since 1970. Null until the listen plays. */
+  startedMs: number | null
 }
 
 const known = (ms: number): boolean => Number.isFinite(ms) && ms > 0
@@ -43,6 +45,7 @@ export class ListenTracker {
       heardMs: 0,
       counted: false,
       last: null,
+      startedMs: null,
     }
   }
 
@@ -96,6 +99,12 @@ export class ListenTracker {
       const gain = Math.min(positionMs - last.positionMs, at - last.at)
       listen.heardMs += Math.max(0, gain)
     }
+    if (playing && listen.startedMs === null) {
+      // The sound was at the last position heard before this tick, and moved from there.
+      // Without an earlier tick, it is taken to have started at this one.
+      const from = last ? last.positionMs : positionMs
+      listen.startedMs = Math.max(0, at - Math.max(0, positionMs - from))
+    }
     listen.last = { positionMs, at, playing }
   }
 
@@ -110,7 +119,9 @@ export class ListenTracker {
     this.options.random(bytes)
     const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
     const at = Math.floor(this.options.now() / 1000)
-    this.options.emit({ id, trackId: listen.trackId, kind, fraction, at })
+    const event: PlayEvent = { id, trackId: listen.trackId, kind, fraction, at }
+    if (listen.startedMs !== null) event.startedAt = Math.floor(listen.startedMs / 1000)
+    this.options.emit(event)
   }
 }
 
