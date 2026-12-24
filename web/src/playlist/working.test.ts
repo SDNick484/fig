@@ -40,6 +40,27 @@ describe('adding rows', () => {
   })
 })
 
+describe('inserting at a place', () => {
+  test('insert puts rows before the given one, or at the end with null', () => {
+    const { run, list } = player()
+    const w = list(1, 2, 3)
+    expect(rowIds(run(w, { type: 'insert', trackIds: [8, 9], before: key(w, 1) }))).toEqual([1, 8, 9, 2, 3])
+    expect(rowIds(run(w, { type: 'insert', trackIds: [8], before: null }))).toEqual([1, 2, 3, 8])
+    expect(rowIds(run(w, { type: 'insert', trackIds: [8], before: 'gone' }))).toEqual([1, 2, 3, 8])
+    expect(run(w, { type: 'insert', trackIds: [], before: null })).toBe(w)
+  })
+
+  test('with shuffle on, inserted rows join the order after the current one', () => {
+    const { run, list } = player()
+    let w = list(1, 2, 3)
+    w = run(w, { type: 'setCurrent', key: key(w, 0) }, { type: 'setShuffle', shuffle: 'tracks' })
+    w = run(w, { type: 'insert', trackIds: [9], before: key(w, 0) })
+    expect(rowIds(w)).toEqual([9, 1, 2, 3])
+    expect(w.order).toHaveLength(4)
+    expect(orderIds(w)[0]).toBe(1)
+  })
+})
+
 describe('removing and replacing', () => {
   function marked() {
     const p = player()

@@ -3,6 +3,7 @@
 // Actions:
 //   { type: 'append', trackIds }                add rows at the end
 //   { type: 'insertAfterCurrent', trackIds }    add rows that play next
+//   { type: 'insert', trackIds, before }        add rows before the row `before`, or at the end if null
 //   { type: 'replace', trackIds, loadedFrom }   start over with other tracks; loadedFrom null if not a saved playlist
 //   { type: 'remove', keys }                    take rows out
 //   { type: 'move', keys, before }              move rows before the row `before`, or to the end if null
@@ -47,6 +48,7 @@ export interface Working {
 export type Action =
   | { type: 'append'; trackIds: number[] }
   | { type: 'insertAfterCurrent'; trackIds: number[] }
+  | { type: 'insert'; trackIds: number[]; before: string | null }
   | { type: 'replace'; trackIds: number[]; loadedFrom: LoadedFrom | null }
   | { type: 'remove'; keys: string[] }
   | { type: 'move'; keys: string[]; before: string | null }
@@ -97,11 +99,24 @@ function withRows(w: Working, rows: Row[], shuffledKeys: () => string[]): Workin
   return { ...w, rows, order: w.shuffle === 'off' ? keysOf(rows) : shuffledKeys() }
 }
 
-function add(w: Working, trackIds: number[], next: boolean, info: TrackLookup, random: () => number): Working {
+/** `where`: 'next' is after the current row. Otherwise the row to add before, or null for the end. */
+function add(
+  w: Working,
+  trackIds: number[],
+  where: 'next' | { before: string | null },
+  info: TrackLookup,
+  random: () => number,
+): Working {
   if (trackIds.length === 0) return w
   const added = newRows(w.rows, trackIds, random)
   const anchor = w.current ?? w.place
-  const at = next ? (anchor === null ? 0 : w.rows.findIndex((row) => row.key === anchor) + 1) : w.rows.length
+  const next = where === 'next'
+  let at = w.rows.length
+  if (next) at = anchor === null ? 0 : w.rows.findIndex((row) => row.key === anchor) + 1
+  else if (where.before !== null) {
+    const found = w.rows.findIndex((row) => row.key === where.before)
+    if (found >= 0) at = found
+  }
   const rows = [...w.rows.slice(0, at), ...added, ...w.rows.slice(at)]
   return withRows(w, rows, () => {
     if (!next) return mergeShuffled(w, rows, added, info, random)
@@ -279,9 +294,11 @@ function restore(w: Working, snapshot: Working, info: TrackLookup, random: () =>
 export function apply(w: Working, a: Action, info: TrackLookup, random: () => number): Working {
   switch (a.type) {
     case 'append':
-      return add(w, a.trackIds, false, info, random)
+      return add(w, a.trackIds, { before: null }, info, random)
     case 'insertAfterCurrent':
-      return add(w, a.trackIds, true, info, random)
+      return add(w, a.trackIds, 'next', info, random)
+    case 'insert':
+      return add(w, a.trackIds, { before: a.before }, info, random)
     case 'replace':
       return replace(w, a.trackIds, a.loadedFrom, info, random)
     case 'remove':

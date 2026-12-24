@@ -98,7 +98,7 @@ interface Loaded {
 }
 
 const EDITS: Action['type'][] = [
-  'append', 'insertAfterCurrent', 'replace', 'remove', 'move', 'sort', 'clear',
+  'append', 'insert', 'insertAfterCurrent', 'replace', 'remove', 'move', 'sort', 'clear',
 ]
 const ACTIVE: EngineState['status'][] = ['loading', 'playing', 'stalled']
 

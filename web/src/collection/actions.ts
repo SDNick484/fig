@@ -34,6 +34,13 @@ export function run(view: View, target: Target, action: Action): void {
       commands.current[action](ids)
       if (action === 'append') showToast(`Appended ${tracks(ids.length)}`)
       if (action === 'queue') showToast(`Queued ${tracks(ids.length)}`)
+      if (action === 'replace') {
+        const undo = typeof commands.current.undo === 'function'
+        showToast(
+          'Replaced the playlist',
+          undo ? { label: 'Undo', run: () => commands.current.undo?.() } : undefined,
+        )
+      }
     } catch (error) {
       showToast(error instanceof ApiError ? error.message : 'Something went wrong')
     }

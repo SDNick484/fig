@@ -1,0 +1,212 @@
+/* The working playlist. */
+
+.fig-playlist-header {
+  flex-wrap: wrap;
+}
+
+.fig-pane-header.fig-playlist-header > h2 {
+  flex: 1 1 100px;
+  /* A long name takes two lines, so that "(changed)" is not cut off. */
+  white-space: normal;
+}
+
+.fig-playlist-header > .fig-playlist-filter {
+  flex: 0 1 160px;
+  min-width: 80px;
+  font-weight: normal;
+}
+
+.fig-playlist-header > .fig-button,
+.fig-playlist-header .fig-menu-anchor > .fig-button {
+  padding: 0 10px;
+}
+
+/* In a narrow pane the filter and the sort menu have the second line. */
+.fig-playlist-narrow > .fig-playlist-filter {
+  order: 1;
+  flex: 1 1 60%;
+}
+
+.fig-playlist-narrow > .fig-menu-anchor {
+  order: 1;
+}
+
+.fig-playlist-grid {
+  display: grid;
+  align-items: center;
+  column-gap: 8px;
+  padding: 0 0 0 8px;
+}
+
+.fig-playlist-grid > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The header keeps the room of the list's scroll bar, so that the columns line up. */
+.fig-playlist-head,
+.fig-playlist .fig-virtual {
+  scrollbar-gutter: stable;
+}
+
+.fig-playlist-head {
+  flex: none;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: var(--stripe);
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.fig-playlist-head button:not([aria-haspopup]) {
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.fig-playlist-head button.fig-playlist-numeric,
+.fig-playlist-numeric {
+  text-align: right;
+}
+
+.fig-playlist-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fig-playlist-row {
+  height: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.fig-playlist-selected:not(.fig-current) {
+  background: var(--context);
+}
+
+.fig-playlist-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.fig-current .fig-playlist-mark,
+.fig-current .fig-playlist-by {
+  color: var(--paper);
+}
+
+.fig-playlist-mark > input {
+  pointer-events: none;
+}
+
+.fig-playlist-queued {
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--warn);
+  color: var(--ink);
+  font-weight: bold;
+  line-height: 20px;
+  text-align: center;
+}
+
+.fig-playlist-stop .fig-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.fig-playlist-lines > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fig-playlist-by {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.fig-playlist-loading {
+  display: block;
+  width: 60%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  opacity: 0.6;
+}
+
+/* A finger on the handle drags. Anywhere else it scrolls. */
+.fig-playlist-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.fig-playlist-drop {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 3px;
+  margin-top: -1px;
+  background: var(--bar-deep);
+  pointer-events: none;
+}
+
+.fig-playlist-note {
+  flex: none;
+  margin: 0;
+  padding: 4px 12px;
+  background: var(--context);
+}
+
+.fig-playlist-tools,
+.fig-playlist-question {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--context);
+}
+
+.fig-playlist-question > p {
+  margin: 0;
+}
+
+.fig-playlist-question > input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.fig-playlist-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--stripe);
+  color: var(--ink-soft);
+  font-size: 12px;
+}
