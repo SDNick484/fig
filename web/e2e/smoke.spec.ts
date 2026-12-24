@@ -260,6 +260,25 @@ test('listen as two people', async ({ page, streams }) => {
     await expect(nowPlaying(page)).toContainText('Played 1 time')
   })
 
+  await test.step('rate from the menu of a row, and by its stars where it shows them', async () => {
+    await show(page, 'Playlist')
+    const list = page.getByRole('region', { name: 'Playlist' })
+    await list.getByRole('button', { name: 'Actions for Harbor' }).tap()
+    // Large stars, 160 px in all: this is the first half of the fourth.
+    const inMenu = page.getByRole('menu').getByRole('slider', { name: 'Rate' })
+    await inMenu.tap({ position: { x: 104, y: 20 } })
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await list.getByRole('button', { name: 'Actions for Harbor' }).tap()
+    await expect(inMenu).toHaveAttribute('aria-valuetext', '3.5 of 5 stars')
+    await page.keyboard.press('Escape')
+    const inRow = page.getByRole('slider', { name: 'Rating of Harbor' })
+    if (await inRow.isVisible()) {
+      await inRow.tap({ position: { x: 68, y: 20 } })
+      await expect(inRow).toHaveAttribute('aria-valuetext', '5 of 5 stars')
+    }
+    await expectSong(page, 'Lantern')
+  })
+
   await test.step('a reload brings the playlist back, paused', async () => {
     await page.reload()
     await expectSong(page, 'Lantern')

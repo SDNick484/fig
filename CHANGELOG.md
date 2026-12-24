@@ -70,3 +70,5 @@ One line per change, added at the end of this file. The oldest release comes fir
 - MCP service container: `fig-mcp`, off unless the compose profile `mcp` is on, released with the same version as fig, and a [guide](docs/mcp.md) to setting it up behind Cloudflare Access.
 
 ## Unreleased
+
+- Rating in the playlist: tap a star of a row, or the stars that are now in its three-dot menu. A tap no longer has to go through a separate bar.

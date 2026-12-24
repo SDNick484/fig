@@ -184,14 +184,42 @@ test('the menu queues, marks stop-after, rates, and removes', async () => {
   expect(within(rowOf('Alder')).getByRole('img', { name: 'Queued, number 1' })).toBeInTheDocument()
   await choose(user, 'Birch', 'Stop after this track')
   expect(within(rowOf('Birch')).getByRole('img', { name: 'Stops after this track' })).toBeInTheDocument()
-  await choose(user, 'Alder', 'Rate')
-  const stars = screen.getByRole('slider', { name: 'Rating' })
-  stars.focus()
-  await user.keyboard('{End}')
+  await user.click(button('Actions for Alder'))
+  screen.getByRole('slider', { name: 'Rate' }).focus()
+  await user.keyboard('{ArrowRight}{Escape}')
   await settle()
-  expect(sent('PUT /api/tracks/2/rating')[0]!.body).toEqual({ rating: 10 })
+  expect(sent('PUT /api/tracks/2/rating')[0]!.body).toEqual({ rating: 1 })
   await choose(user, 'Cedar', 'Remove')
   expect(names()).toEqual(['Alder', 'Birch'])
+})
+
+test('the stars of a row rate it, and do not play or drag it', async () => {
+  const { user } = await show()
+  routes['PUT /api/tracks/2/rating'] = () => ({
+    body: { playCount: 0, skipCount: 0, score: null, rating: 8, firstPlayed: null, lastPlayed: null },
+  })
+  const stars = within(rowOf('Alder')).getByRole('slider', { name: 'Rating of Alder' })
+  stars.getBoundingClientRect = () => ({ left: 0, width: 80 }) as DOMRect
+  fireEvent.pointerDown(stars, { pointerId: 1, pointerType: 'touch', button: 0 })
+  fireEvent.click(stars, { clientX: 60, detail: 1 })
+  await settle()
+  expect(sent('PUT /api/tracks/2/rating').map((call) => call.body)).toEqual([{ rating: 8 }])
+  expect(stars).toHaveAttribute('aria-valuetext', '4 of 5 stars')
+  // A mouse that moves on after a press on the stars does not take the row along.
+  fireEvent.pointerDown(stars, { pointerId: 1, pointerType: 'mouse', button: 0, clientY: 60 })
+  await pointer('pointermove', 150)
+  await pointer('pointerup', 150)
+  fireEvent.dblClick(stars)
+  expect(names()).toEqual(['Cedar', 'Alder', 'Birch'])
+  expect(playRow).not.toHaveBeenCalled()
+
+  // While rows are being selected, a tap on the stars selects like one beside them.
+  await choose(user, 'Cedar', 'Select')
+  expect(within(rowOf('Alder')).queryByRole('slider')).not.toBeInTheDocument()
+  fireEvent.click(within(rowOf('Alder')).getByRole('img', { name: '4 of 5 stars' }))
+  await settle()
+  expect(pane()).toHaveTextContent('2 selected')
+  expect(sent('PUT /api/tracks/2/rating')).toHaveLength(1)
 })
 
 test('marks the current row and dims a missing one', async () => {

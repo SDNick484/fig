@@ -3,7 +3,7 @@ import type { TargetedMouseEvent, TargetedPointerEvent } from 'preact'
 import type { Track } from '../api/types'
 import { length } from '../context/music/format'
 import type { MoodbarStyle } from '../moodbar/colors'
-import { statsOf } from '../stats/ratings'
+import { setRating, statsOf } from '../stats/ratings'
 import { DragHandleIcon, StopAfterIcon } from '../ui/icons'
 import { Menu, type MenuItem } from '../ui/Menu'
 import type { Column } from './columns'
@@ -67,7 +67,14 @@ export function Row(props: RowProps) {
   if (selected) classes.push('fig-playlist-selected')
 
   const cell = (column: Column) =>
-    track && stats && column.cell?.({ track, stats, moodbarStyle: props.moodbarStyle })
+    track &&
+    stats &&
+    column.cell?.({
+      track,
+      stats,
+      moodbarStyle: props.moodbarStyle,
+      rate: selecting ? undefined : (rating) => void setRating(track.id, rating),
+    })
   const title = !track ? (
     <span class="fig-playlist-loading" role="img" aria-label="Loading" />
   ) : track.missing ? (

@@ -11,7 +11,6 @@ import { player, tracks } from '../player/store'
 import { currentProfile } from '../profiles/current'
 import { setRating, statsOf } from '../stats/ratings'
 import type { MenuItem } from '../ui/Menu'
-import { Stars } from '../ui/Stars'
 import { useElementSize } from '../ui/useElementSize'
 import { VirtualList } from '../ui/VirtualList'
 import { chosenColumns, shownColumns } from './columns'
@@ -90,7 +89,6 @@ function Pane() {
   const known = tracks.all.value
   const [filter, setFilter] = useState('')
   const [selection, setSelection] = useState<ReadonlySet<string> | null>(null)
-  const [rating, setRatingFor] = useState<string | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
   const pane = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -168,7 +166,7 @@ function Pane() {
       const target = event.target as HTMLElement
       const handle = target.closest('[data-handle]') !== null
       // A finger elsewhere on the row scrolls. A mouse may drag the row itself.
-      if (!handle && (event.pointerType !== 'mouse' || target.closest('button, .fig-menu-anchor'))) return
+      if (!handle && (event.pointerType !== 'mouse' || target.closest('button, .fig-menu-anchor, [role="slider"]'))) return
       const keys = selection?.has(key) ? chosen : [key]
       // The song that plays divides an endless list, and stays where it is.
       if (filtered || (keys.length === 1 && places.get(key) === started)) return
@@ -194,6 +192,8 @@ function Pane() {
       event.currentTarget.querySelector<HTMLElement>('[aria-haspopup]')?.click()
     },
     menu(key, index) {
+      const track = known.get(rows[index]?.trackId ?? 0)
+      const rate = (rating: number | null) => track && void setRating(track.id, rating)
       const items: MenuItem[] = [
         {
           label: queue.has(key) ? 'Unqueue' : 'Queue',
@@ -204,7 +204,7 @@ function Pane() {
           onSelect: () =>
             player.dispatch({ type: 'setStopAfter', key: working.stopAfter === key ? null : key }),
         },
-        { label: 'Rate', onSelect: () => setRatingFor(key) },
+        ...(track ? [{ label: 'Rate', rating: statsOf(track).rating, onRate: rate }] : []),
         {
           label: 'Select',
           onSelect: () => {
@@ -286,7 +286,6 @@ function Pane() {
   const amongPlayed = drag.drag?.keys.some((key) => places.get(key)! < started) ?? false
   const aimed = drag.drag?.target ?? dropAt
   const line = aimed === null || started < 0 || amongPlayed ? aimed : Math.max(aimed, firstPlace())
-  const rated = rating === null ? undefined : known.get(rows[places.get(rating) ?? -1]?.trackId ?? 0)
   const unqueued = chosen.filter((key) => !queue.has(key))
 
   return (
@@ -420,15 +419,6 @@ function Pane() {
           />
         )}
       </div>
-      {rated && (
-        <div class="fig-playlist-question" role="group" aria-label="Rate">
-          <span>{rated.title}</span>
-          <Stars value={statsOf(rated).rating} onChange={(value) => void setRating(rated.id, value)} />
-          <button type="button" class="fig-button" onClick={() => setRatingFor(null)}>
-            Done
-          </button>
-        </div>
-      )}
       <footer class="fig-playlist-footer" data-below-toast>
         {layoutKind.value === 'phone' && <PlayModes />}
         <span>{counted(rows.length)}</span>
