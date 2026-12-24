@@ -1,6 +1,6 @@
 # fig phase 3 design: similar songs
 
-Status: draft, 2026-12-24, waiting for the owner's approval
+Status: approved, 2026-12-24
 Builds on: [the v1 design](spec.md) and [the phase 2 design](spec-phase-2.md). Their
 sections still hold unless this document says otherwise.
 
@@ -135,7 +135,9 @@ an account.
   So the first time for a playlist with many artists takes a while. fig picks with what it
   has, and does not wait: later picks are better.
 - With providers turned off, nothing is asked, and the setting says why.
-- If the service is gone one day, the feature still works, as with the switch off.
+- The ranked list comes from ListenBrainz's experimental service. The documented one gives a
+  random part of it, without an order. If the service is gone one day, the feature still
+  works, as with the switch off.
 
 This has nothing to do with a listener's own ListenBrainz account (phase 2 section 5), and
 needs none.
@@ -173,11 +175,9 @@ v1's section 11 holds. In addition:
 
 ## 7. Needs the owner
 
-- Approval of this design, and of the switch being off at first.
 - Before release: an evening with three real playlists, noting which picks were wrong.
 
 ## 8. Left to the builder
 
-The weights, the exact ListenBrainz address (the documented one is preferred to the
-experimental one), module layout, API shapes, table and column types, how sittings are
+The weights, the exact ListenBrainz address, module layout, API shapes, table and column types, how sittings are
 found quickly, and the wording of messages.
