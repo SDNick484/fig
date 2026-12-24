@@ -1,0 +1,93 @@
+// The lock screen, the media keys, and the title of the browser tab.
+import { computed, effect } from '@preact/signals'
+import type { Player } from './createPlayer'
+
+type Controls = Pick<Player, 'shown' | 'playing' | 'position' | 'tracks' | 'play' | 'pause' | 'previous' | 'next' | 'seek'>
+
+/** The system counts on by itself, so it only has to hear about a difference this large. */
+const DRIFT_MS = 1000
+
+export function connectMediaSession(
+  player: Controls,
+  session: MediaSession | undefined = (navigator as Partial<Navigator>).mediaSession,
+  now: () => number = () => Date.now(),
+): () => void {
+  if (!session) return () => {}
+
+  const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
+    ['play', () => player.play()],
+    ['pause', () => player.pause()],
+    ['previoustrack', () => player.previous()],
+    ['nexttrack', () => player.next()],
+    ['seekto', ({ seekTime }) => {
+      if (seekTime !== undefined) player.seek(seekTime * 1000)
+    }],
+  ]
+  for (const [action, handler] of actions) {
+    try {
+      session.setActionHandler(action, handler)
+    } catch {
+      // This browser does not know the action.
+    }
+  }
+
+  const trackId = computed(() => player.shown.value?.trackId ?? null)
+  const stopMetadata = effect(() => {
+    const id = trackId.value
+    const track = id === null ? undefined : player.tracks.get(id)
+    if (typeof MediaMetadata === 'undefined') return
+    session.metadata = track
+      ? new MediaMetadata({
+          title: track.title || 'Unknown',
+          artist: track.artist,
+          album: track.album,
+          artwork: [300, 1000].map((size) => ({
+            src: `/api/covers/${track.id}?size=${size}`,
+            sizes: `${size}x${size}`,
+            type: 'image/jpeg',
+          })),
+        })
+      : null
+  })
+
+  let told: { trackId: number | null; playing: boolean; lengthMs: number; positionMs: number; at: number } | null = null
+  const stopPosition = effect(() => {
+    const id = trackId.value
+    const playing = player.playing.value
+    const { lengthMs, positionMs } = player.position.value
+    session.playbackState = id === null ? 'none' : playing ? 'playing' : 'paused'
+
+    const at = now()
+    if (told?.trackId === id && told.playing === playing && told.lengthMs === lengthMs) {
+      const expected = told.positionMs + (playing ? at - told.at : 0)
+      if (Math.abs(positionMs - expected) < DRIFT_MS) return
+    }
+    told = { trackId: id, playing, lengthMs, positionMs, at }
+    try {
+      if (id === null || !(lengthMs > 0 && Number.isFinite(lengthMs))) session.setPositionState()
+      else {
+        const position = Math.min(Math.max(0, positionMs), lengthMs) / 1000
+        session.setPositionState({ duration: lengthMs / 1000, position, playbackRate: 1 })
+      }
+    } catch {
+      // Not there in older browsers, and it refuses values it does not like.
+    }
+  })
+
+  return () => {
+    stopMetadata()
+    stopPosition()
+  }
+}
+
+/** The song in the title of the browser tab. */
+export function connectTitle(player: Pick<Player, 'shown' | 'tracks'>): () => void {
+  const title = computed(() => {
+    const track = player.tracks.get(player.shown.value?.trackId ?? 0)
+    if (!track) return 'fig'
+    return [track.title || 'Unknown', track.artist].filter(Boolean).join(', ')
+  })
+  return effect(() => {
+    document.title = title.value
+  })
+}

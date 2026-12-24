@@ -48,11 +48,21 @@ async function serverError(response: Response): Promise<ApiError> {
   return new ApiError('http_error', response.status, `The request failed (${response.status})`)
 }
 
+interface ApiInit {
+  method?: string
+  body?: unknown
+  /** The profile to act for, when it is not the one chosen now. */
+  profile?: number
+  /** Lets the request outlive the page. */
+  keepalive?: boolean
+}
+
 /** One request with the login handling every call shares. Gives a 2xx answer or throws ApiError. */
-async function send(path: string, init: { method?: string; body?: unknown }): Promise<Response> {
+async function send(path: string, init: ApiInit): Promise<Response> {
   // With this header, Access answers 401 in place of a redirect, where that is enabled.
   const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' }
-  if (profileId.value !== null) headers['X-Fig-Profile'] = String(profileId.value)
+  const profile = init.profile ?? profileId.value
+  if (profile !== null) headers['X-Fig-Profile'] = String(profile)
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
 
   let response: Response
@@ -62,6 +72,7 @@ async function send(path: string, init: { method?: string; body?: unknown }): Pr
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       redirect: 'manual',
+      ...(init.keepalive && { keepalive: true }),
     })
   } catch {
     throw new ApiError('network', 0, 'The server cannot be reached')
@@ -86,7 +97,7 @@ async function send(path: string, init: { method?: string; body?: unknown }): Pr
 }
 
 /** Call the API. `path` starts with /api/. A 204 gives undefined. Throws ApiError. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   const response = await send(path, init)
   if (response.status === 204) return undefined as T
   try {

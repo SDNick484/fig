@@ -52,6 +52,17 @@ describe('the request', () => {
     expect(sent().headers.get('X-Fig-Profile')).toBe('3')
   })
 
+  test('can act for another profile, and outlive the page', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(answer('{}')))
+    profileId.value = 3
+    await api('/api/device/state', { method: 'PUT', body: {}, profile: 2, keepalive: true })
+    expect(sent().headers.get('X-Fig-Profile')).toBe('2')
+    expect(sent().init.keepalive).toBe(true)
+    fetchMock.mockClear()
+    await api('/api/device/state')
+    expect(sent().init).not.toHaveProperty('keepalive')
+  })
+
   test('sends the body as JSON', async () => {
     fetchMock.mockResolvedValue(answer('{}'))
     await api('/api/playlists', { method: 'POST', body: { name: 'Morning' } })
