@@ -6,10 +6,12 @@ Run these in the `deploy` folder.
 
 | What | Why |
 |---|---|
-| `/data/fig.db` | Profiles, statistics, ratings, and playlists. The only thing in `/data` you cannot make again |
+| `/data/fig.db` | Profiles, statistics, ratings, and playlists. You cannot make them again |
+| `/data/chosen-covers/` | The covers that listeners chose or uploaded, as they were sent. `fig.db` says which album each belongs to, so keep the two together |
 | `fig.env` | Your settings |
 
-Covers, moodbars, and transcodes can be rebuilt, so they need no backup. The
+The rest of `/data` can be rebuilt, so it needs no backup: `/data/covers`, which is
+made again from the music and the chosen covers, moodbars, and transcodes. The
 music is yours to back up: fig only reads it. `fig.db.bak` is the copy fig makes
 before a database change, not a backup of its own.
 
@@ -44,19 +46,33 @@ docker compose exec -T fig rm /data/fig-backup.db
 ls -l "$out"
 ```
 
-The file holds listening history and the email addresses of profiles. Keep it on
-another machine, somewhere private.
+Then the chosen covers. A cover that is chosen or replaced between the two commands
+can be missing from the backup, and its album then shows the automatic one.
+
+```sh
+covers="fig-chosen-covers-$(date +%Y-%m-%d).tar"
+docker compose exec -T fig sh -c 'mkdir -p /data/chosen-covers && tar -cf - -C /data chosen-covers' > "$covers"
+ls -l "$covers"
+```
+
+The database holds listening history and the email addresses of profiles. Keep both
+files on another machine, somewhere private.
 
 ## Restore
 
-Set `backup` to the file to restore. This stops fig, moves the present database
-aside to `*.before-restore` (replacing those of an earlier restore), and writes
-the backup as the user fig runs as.
+Set `backup` and `covers` to the files to restore. This stops fig, moves the present
+database and chosen covers aside to `*.before-restore` (replacing those of an earlier
+restore), and writes the backup as the user fig runs as. Without a file of chosen
+covers, that line does nothing. Do not start fig between the two: it deletes chosen
+covers that its database does not know.
 
 ```sh
 backup=fig-YYYY-MM-DD.db
+covers=fig-chosen-covers-YYYY-MM-DD.tar
 test -s "$backup" && docker compose stop fig &&
 docker compose run --rm -T fig sh -c 'cd /data && rm -f fig.db*.before-restore && for f in fig.db fig.db-wal fig.db-shm; do if [ -e "$f" ]; then mv "$f" "$f.before-restore"; fi; done && cat > fig.db' < "$backup"
+test -s "$backup" && test -s "$covers" &&
+docker compose run --rm -T fig sh -c 'cd /data && rm -rf chosen-covers.before-restore && if [ -e chosen-covers ]; then mv chosen-covers chosen-covers.before-restore; fi && tar -xf -' < "$covers"
 docker compose up -d --wait
 curl -s http://127.0.0.1:8080/api/health     # database ok
 ```

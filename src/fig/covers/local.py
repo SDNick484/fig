@@ -1,4 +1,6 @@
-"""Find a track's cover in its file or its folder, and remember the answer.
+"""Find a track's cover: the one chosen for its album, or else in its file or its folder.
+
+A chosen cover is only looked up: see fig/covers/chosen.py. The rest is about the others.
 
 A cover is looked for when it is first asked for. The answer, also "none", is
 kept with what it was based on: the file as the scanner last saw it, and the
@@ -17,6 +19,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from fig.context_music import _GROUP_ARTIST
 from fig.covers.store import MOST_BYTES, BadImage, CoverStore
 from fig.library.tags import UnreadableFile, read_embedded_cover
 
@@ -26,7 +29,7 @@ IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
 # A folder image whose name holds an earlier word wins.
 NAMES = ("front", "cover", "folder", "album")
 _DISC_FOLDER = re.compile(r"(?:cd|dis[ck]|dvd)[ ._-]*[0-9]{1,2}(?:\s*[-(\[].*)?", re.IGNORECASE)
-_LOCAL = ("embedded", "folder")
+LOCAL_SOURCES = ("embedded", "folder")
 
 # One reader for each folder, so that its tracks asked for together read its image once.
 _folder_locks = tuple(threading.Lock() for _ in range(32))
@@ -185,13 +188,44 @@ def set_cover(conn: sqlite3.Connection, track_id: int, hash: str, source: str) -
     `source` is "embedded", "folder", or a provider's name. A fetched cover never
     replaces one from the library.
     """
-    guard = "" if source in _LOCAL else " WHERE covers.source NOT IN ('embedded', 'folder')"
+    guard = "" if source in LOCAL_SOURCES else " WHERE covers.source NOT IN ('embedded', 'folder')"
     conn.execute(
         "INSERT INTO covers (track_id, hash, source) VALUES (?, ?, ?)"  # noqa: S608
         " ON CONFLICT (track_id) DO UPDATE SET hash = excluded.hash, source = excluded.source"
         + guard,
         (track_id, hash, source),
     )
+
+
+def track_basis(track: sqlite3.Row) -> str:
+    """What a cover that was found in a file, or not, is based on."""
+    return (
+        f"{track['content_key']}:{track['size']}:{track['mtime_ns']}:{track['has_embedded_cover']}"
+    )
+
+
+def _chosen_cover(
+    conn: sqlite3.Connection, store: CoverStore, track_id: int, track: sqlite3.Row
+) -> str | None:
+    """The latest choice that any song of the album carries, also one whose file is missing."""
+    if track["album"]:
+        # CROSS JOIN starts at the album, which has an index.
+        rows = conn.execute(
+            "SELECT c.hash FROM tracks CROSS JOIN chosen_covers c ON c.track_id = id"  # noqa: S608
+            f" WHERE album = ? AND {_GROUP_ARTIST} = ? ORDER BY c.choice DESC LIMIT 1",
+            (track["album"], track["group_artist"]),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT hash FROM chosen_covers WHERE track_id = ?", (track_id,)
+        ).fetchall()
+    if not rows:
+        return None
+    hash: str = rows[0]["hash"]
+    if not store.restore(hash):
+        log.warning("the chosen cover %s and its original are gone", hash)
+        return None
+    return hash
 
 
 def cover_for(conn: sqlite3.Connection, store: CoverStore, track_id: int) -> str | None:
@@ -201,13 +235,16 @@ def cover_for(conn: sqlite3.Connection, store: CoverStore, track_id: int) -> str
     read between the statements, and a transaction would hold the lock over that.
     """
     tracks = conn.execute(
-        "SELECT path, content_key, size, mtime_ns, has_embedded_cover, missing_since"
-        " FROM tracks WHERE id = ?",
+        "SELECT path, content_key, size, mtime_ns, has_embedded_cover, missing_since,"  # noqa: S608
+        f" album, {_GROUP_ARTIST} AS group_artist FROM tracks WHERE id = ?",
         (track_id,),
     ).fetchall()
     if not tracks:
         return None
     track = tracks[0]
+    chosen = _chosen_cover(conn, store, track_id, track)
+    if chosen is not None:
+        return chosen
     rows = conn.execute(
         "SELECT hash, source, track_basis, folder_basis FROM covers WHERE track_id = ?",
         (track_id,),
@@ -225,9 +262,7 @@ def cover_for(conn: sqlite3.Connection, store: CoverStore, track_id: int) -> str
         (root / track["path"]).stat()
     except (OSError, RuntimeError):
         return stored
-    basis = (
-        f"{track['content_key']}:{track['size']}:{track['mtime_ns']}:{track['has_embedded_cover']}"
-    )
+    basis = track_basis(track)
     same_file = row is not None and row["track_basis"] == basis
     if same_file and row is not None and row["source"] == "embedded":
         return stored

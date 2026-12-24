@@ -55,3 +55,4 @@ One line per change, added at the end of this file.
 - Endless playlist state: a smart playlist that keeps 5 played and 15 upcoming songs, remembers the last 1,000 it added, and gives back the playlist it replaced, as pure functions for the player.
 - API for searching the library, listening history, and, with `FIG_MCP_SECRET`, the profile of a signed-in email, for the MCP service.
 - Smart playlists API: `POST /api/smart/{id}/next` picks the next songs for playing a playlist endlessly.
+- Chosen covers: the server can take an image for a whole album, which then wins over any other and outlives rescans, moved folders, and edited tags, and it lists the cover of every album. `docs/backup.md` says how to keep the images.
