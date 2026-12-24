@@ -4,6 +4,7 @@ import re
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
+from starlette.requests import ClientDisconnect
 
 from fig.db import Database
 from fig.errors import ApiError
@@ -33,3 +34,24 @@ def require_profile(
             if conn.execute("SELECT 1 FROM profiles WHERE id = ?", (profile_id,)).fetchone():
                 return profile_id
     raise ApiError(400, "bad_profile", "X-Fig-Profile must name an existing profile")
+
+
+async def read_body(request: Request, most: int, name: str) -> bytes:
+    """The body, or 413 as soon as it is known to be larger than `most` bytes.
+
+    `name` begins the sentence of an error, as "The image".
+    """
+    too_large = ApiError(413, "too_large", f"{name} is larger than {most // 2**20} MB")
+    declared = request.headers.get("content-length", "")
+    if declared.isdecimal() and int(declared) > most:
+        raise too_large
+    body = bytearray()
+    try:
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > most:
+                raise too_large
+    except ClientDisconnect:
+        # A page that closes or reloads can take its request with it. Nobody gets this answer.
+        raise ApiError(400, "bad_request", f"{name} did not arrive in full") from None
+    return bytes(body)

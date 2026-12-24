@@ -13,9 +13,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from starlette.requests import ClientDisconnect
 
-from fig.api.deps import get_db, require_profile
+from fig.api.deps import get_db, read_body, require_profile
 from fig.db import Database
 from fig.errors import ApiError
 
@@ -49,24 +48,6 @@ def _device_id(request: Request, response: Response) -> str:
         secure=getattr(request.state, "via_tunnel", False),
     )
     return device
-
-
-async def _read_body(request: Request) -> bytes:
-    """The body, or 413 as soon as it is known to be too large."""
-    too_large = ApiError(413, "too_large", "The state is larger than 1 MB")
-    declared = request.headers.get("content-length", "")
-    if declared.isdecimal() and int(declared) > MOST_BYTES:
-        raise too_large
-    body = bytearray()
-    try:
-        async for chunk in request.stream():
-            body += chunk
-            if len(body) > MOST_BYTES:
-                raise too_large
-    except ClientDisconnect:
-        # A page that closes or reloads can take its last save with it. Nobody gets this answer.
-        raise ApiError(400, "bad_request", "The state did not arrive in full") from None
-    return bytes(body)
 
 
 def _refuse_constant(name: str) -> None:
@@ -115,7 +96,7 @@ def read_state(request: Request, profile_id: ProfileId, db: Db) -> Response:
 
 @router.put("/api/device/state", status_code=204)
 async def write_state(request: Request, profile_id: ProfileId, db: Db) -> Response:
-    state = parse_state(await _read_body(request))
+    state = parse_state(await read_body(request, MOST_BYTES, "The state"))
     response = Response(status_code=204)
     device = _device_id(request, response)
     await run_in_threadpool(_store, db, device, profile_id, state)

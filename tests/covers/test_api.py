@@ -26,7 +26,7 @@ def test_a_cover_without_a_profile(client: TestClient, track: int, size: int) ->
     response = client.get(f"/api/covers/{track}?size={size}")
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/jpeg"
-    assert response.headers["cache-control"] == "private, max-age=86400"
+    assert response.headers["cache-control"] == "private, max-age=300"
     assert response.headers["etag"].endswith(f'-{size}"')
     assert Image.open(BytesIO(response.content)).size == (size, size)
 

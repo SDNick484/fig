@@ -1,5 +1,8 @@
 """Covers as JPEG files under /data, named by the hash of the image they came from.
 
+The image of a chosen cover is also kept as it was sent, in a folder of its own beside
+these, because the JPEG files can be rebuilt from it and it cannot be rebuilt.
+
 The images are untrusted. Only a few formats are parsed, a huge one is refused
 before it is decoded, and nothing but the pixels is carried over.
 """
@@ -10,7 +13,9 @@ import os
 import re
 import tempfile
 import threading
+import time
 import warnings
+from collections.abc import Container
 from pathlib import Path
 
 from PIL import Image
@@ -21,6 +26,7 @@ MOST_PIXELS = 50_000_000
 
 _FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP")
 _HASH = re.compile(r"[0-9a-f]{64}")
+_ABANDONED_SECONDS = 3600.0  # a temporary file this old was left by a crash
 _ORIENTATION = {
     2: Image.Transpose.FLIP_LEFT_RIGHT,
     3: Image.Transpose.ROTATE_180,
@@ -100,6 +106,7 @@ class CoverStore:
     def __init__(self, root: Path, music_dir: Path) -> None:
         """`root` holds the stored covers. The library in `music_dir` is only read."""
         self.root = root
+        self.originals = root.with_name("chosen-covers")
         self.music_dir = music_dir
 
     def path(self, hash: str, size: int) -> Path:
@@ -131,3 +138,57 @@ class CoverStore:
                 image.thumbnail((size, size), Image.Resampling.LANCZOS)
                 _write(self.path(hash, size), image)
         return hash
+
+    def original(self, hash: str) -> Path:
+        """Where the image of a chosen cover is kept as it was sent."""
+        if not _HASH.fullmatch(hash):
+            raise ValueError("not a cover hash")
+        return self.originals / hash
+
+    def write_original(self, data: bytes) -> Path:
+        """Write an image under a temporary name. See keep_original()."""
+        self.originals.mkdir(parents=True, exist_ok=True)
+        handle, name = tempfile.mkstemp(dir=self.originals, suffix=".tmp")
+        temporary = Path(name)
+        try:
+            with os.fdopen(handle, "wb") as file:
+                file.write(data)
+                file.flush()
+                os.fsync(file.fileno())
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+        return temporary
+
+    def keep_original(self, temporary: Path, hash: str) -> None:
+        """Give it its name, safe from a power cut. Call it holding the database's write lock."""
+        os.replace(temporary, self.original(hash))
+        folder = os.open(self.originals, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+
+    def delete_originals_except(self, used: Container[str]) -> None:
+        """Delete the others, and what a crash left. Call it holding the database's write lock."""
+        if not self.originals.is_dir():
+            return
+        for path in self.originals.iterdir():
+            if _HASH.fullmatch(path.name):
+                unused = path.name not in used
+            else:
+                unused = (
+                    path.suffix == ".tmp"
+                    and path.stat().st_mtime < time.time() - _ABANDONED_SECONDS
+                )
+            if unused:
+                path.unlink(missing_ok=True)
+
+    def restore(self, hash: str) -> bool:
+        """True if the cover is stored, if need be after rebuilding it from its original."""
+        if self.has(hash):
+            return True
+        try:
+            return self.put(self.original(hash).read_bytes()) == hash
+        except (OSError, BadImage):
+            return False

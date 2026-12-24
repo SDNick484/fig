@@ -3,4 +3,5 @@
 AFTER_SCAN: list[str] = [
     # "example",
     "moodbar_backfill",
+    "cover_check",
 ]

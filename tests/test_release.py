@@ -188,6 +188,28 @@ def test_the_documented_restore_replaces_the_database(tmp_path: Path) -> None:
     assert (tmp_path / "fig.db-wal.before-restore").read_bytes() == b"old"
 
 
+def test_the_documented_backup_of_chosen_covers_can_be_restored(tmp_path: Path) -> None:
+    blocks = [b for b in code_blocks(read("docs/backup.md"), "sh") if "chosen-covers" in b]
+    save = re.search(r"sh -c '(.*?)' > ", blocks[0])
+    restore = re.search(r"sh -c '([^']*tar -xf -)' < ", blocks[1])
+    assert save and restore
+
+    def run(command: str, folder: Path, data: bytes = b"") -> bytes:
+        script = command.replace("/data", str(folder))
+        return subprocess.run(["sh", "-c", script], input=data, stdout=-1, check=True).stdout
+
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    new.mkdir()
+    run(restore[1], new, run(save[1], old))  # nobody has chosen a cover
+    assert list((new / "chosen-covers").iterdir()) == []
+    (old / "chosen-covers/one").write_bytes(b"one")
+    (new / "chosen-covers/two").write_bytes(b"two")
+    run(restore[1], new, run(save[1], old))
+    assert [path.name for path in (new / "chosen-covers").iterdir()] == ["one"]
+    assert (new / "chosen-covers.before-restore/two").read_bytes() == b"two"
+
+
 def test_install_covers_mounts_ownership_and_updating() -> None:
     install = read("docs/install.md")
     fstab = "\n".join(code_blocks(install, "fstab"))
