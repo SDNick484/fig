@@ -18,13 +18,16 @@ class Frontend:
         index = root / "index.html"
         if not index.is_file():
             return None
-        try:
-            file = (root / path.lstrip("/")).resolve()
-            found = file != index and file.is_relative_to(root) and file.is_file()
-        except (OSError, ValueError):  # a name too long, or with a null byte
-            found = False
-        if found:
-            return FileResponse(file)
+        # A second page, such as lab/playback.html, also answers without its suffix.
+        for name in (path, f"{path.rstrip('/')}.html"):
+            try:
+                file = (root / name.lstrip("/")).resolve()
+                found = file != index and file.is_relative_to(root) and file.is_file()
+            except (OSError, ValueError):  # a name too long, or with a null byte
+                continue
+            if found:
+                headers = {"Cache-Control": "no-cache"} if file.suffix == ".html" else None
+                return FileResponse(file, headers=headers)
         # Always revalidate the page, so a new build is picked up.
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
