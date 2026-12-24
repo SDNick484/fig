@@ -27,6 +27,8 @@ class Settings:
     access_team_domain: str | None = None
     access_audience: str | None = None
     web_dir: Path | None = field(default_factory=_checkout_web_dir)
+    # Not an environment variable. Tests turn it off, and jobs then wait in the queue.
+    run_worker: bool = True
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":

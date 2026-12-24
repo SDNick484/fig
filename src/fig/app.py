@@ -1,5 +1,9 @@
 """Build the application."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from fig import __version__
@@ -8,6 +12,8 @@ from fig.config import Settings
 from fig.db import Database, migrate
 from fig.errors import install_error_handlers
 from fig.frontend import Frontend
+from fig.jobs.queue import JobQueue
+from fig.jobs.worker import Worker
 from fig.providers.service import ProviderService
 from fig.security.middleware import install_security
 
@@ -15,14 +21,35 @@ from fig.security.middleware import install_security
 def create_app(settings: Settings) -> FastAPI:
     """Migrate the database and put the routes together.
 
-    Routes reach shared objects through request.app.state.settings, .db, and .providers.
+    Routes reach shared objects through request.app.state.settings, .db, .providers,
+    and .jobs. The job worker runs from the application's startup to its shutdown.
     """
     db = Database(settings.data_dir / "fig.db")
     migrate(db)
+    jobs = JobQueue(db)
+    worker = Worker(jobs, settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if settings.run_worker:
+            worker.start()
+        try:
+            yield
+        finally:
+            await asyncio.to_thread(worker.stop)
+
     # The documentation pages load scripts from other sites, so there are none.
-    app = FastAPI(title="fig", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="fig",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.state.settings = settings
     app.state.db = db
+    app.state.jobs = jobs
     app.state.providers = ProviderService(db, settings)
     install_error_handlers(app)
     install_security(app, settings)

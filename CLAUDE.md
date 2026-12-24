@@ -55,6 +55,9 @@ the plan gives. A migration has no `BEGIN` or `COMMIT` of its own.
 
 - Routes reach settings and the database through `request.app.state.settings` and
   `request.app.state.db`.
+- Background work: `request.app.state.jobs.add(kind, key, priority)` from a route,
+  and `ctx.jobs.add(...)` from a handler, never inside a `db.write()` block. The
+  rules for a handler are in `src/fig/jobs/worker.py`.
 - Raise `fig.errors.ApiError(status, code, message)` for an error response. A
   request that fails validation gets 400.
 - Tests use the fixtures in `tests/conftest.py`: `client`, `app`, `settings`,
