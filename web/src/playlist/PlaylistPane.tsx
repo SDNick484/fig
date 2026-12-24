@@ -12,11 +12,12 @@ import { currentProfile } from '../profiles/current'
 import { setRating, statsOf } from '../stats/ratings'
 import type { MenuItem } from '../ui/Menu'
 import { Stars } from '../ui/Stars'
-import { showToast } from '../ui/Toast'
 import { useElementSize } from '../ui/useElementSize'
 import { VirtualList } from '../ui/VirtualList'
 import { chosenColumns, shownColumns } from './columns'
 import { placeAt, useRowDrag } from './drag'
+import { placeAt as startedAt } from './dynamic'
+import { DynamicBar } from './DynamicBar'
 import { Header, SortMenu, type Sorted } from './Header'
 import { Row, type RowActions } from './Row'
 import { SaveControls } from './SaveControls'
@@ -54,18 +55,9 @@ function matches(track: Track | undefined, words: string[]): boolean {
 
 /** An edit that can be undone, with a message that offers it. */
 function undoable(action: Action, message: string): void {
-  const before = player.working.peek().rows
+  const before = player.working.peek()
   player.dispatch(action)
-  const after = player.working.peek().rows
-  if (after === before) return
-  showToast(message, {
-    label: 'Undo',
-    run: () => {
-      // Undo takes back the last edit, which by now may be another one.
-      if (player.working.peek().rows === after) player.undo()
-      else showToast('The playlist has changed since, so nothing was undone.')
-    },
-  })
+  if (player.working.peek() !== before) player.offerUndo(message)
 }
 
 const remove = (keys: string[]) =>
@@ -122,6 +114,16 @@ function Pane() {
     [rows, known],
   )
 
+  // In an endless list, the rows up to `started` are the played ones and the current one.
+  const endless = working.dynamic !== null
+  const started = endless ? startedAt(working) : -1
+  const isPlayed = (index: number) => index < started || (index === started && current === null)
+  /** The first place among the shown rows where something new may go. */
+  const firstPlace = () => {
+    const first = visible.findIndex((row) => places.get(row.key)! > started)
+    return first < 0 ? visible.length : first
+  }
+
   const selecting = selection !== null && rows.length > 0
   /** The selected rows that are shown, in playlist order. */
   const chosen = useMemo(
@@ -152,6 +154,12 @@ function Pane() {
     setSelection(next)
   }
 
+  const canStep = (index: number, by: -1 | 1) => {
+    if (index + by < 0 || index + by >= rows.length) return false
+    // The song that plays stays, and an upcoming one does not go above it.
+    return !endless || (index !== started && (by > 0 || index !== started + 1))
+  }
+
   const actions: RowActions = {
     pointerDown(key, event) {
       pointer.current = event.pointerType
@@ -161,9 +169,11 @@ function Pane() {
       const handle = target.closest('[data-handle]') !== null
       // A finger elsewhere on the row scrolls. A mouse may drag the row itself.
       if (!handle && (event.pointerType !== 'mouse' || target.closest('button, .fig-menu-anchor'))) return
-      if (filtered) return
+      const keys = selection?.has(key) ? chosen : [key]
+      // The song that plays divides an endless list, and stays where it is.
+      if (filtered || (keys.length === 1 && places.get(key) === started)) return
       event.preventDefault()
-      drag.start(event, selection?.has(key) ? chosen : [key], handle ? 0 : undefined)
+      drag.start(event, keys, handle ? 0 : undefined)
     },
     click(key, event) {
       if (drag.dragged.current) return
@@ -202,10 +212,10 @@ function Pane() {
             setSelection(new Set(selection).add(key))
           },
         },
-        { label: 'Move up', disabled: filtered || index === 0, onSelect: () => step([key], -1) },
+        { label: 'Move up', disabled: filtered || !canStep(index, -1), onSelect: () => step([key], -1) },
         {
           label: 'Move down',
-          disabled: filtered || index === rows.length - 1,
+          disabled: filtered || !canStep(index, 1),
           onSelect: () => step([key], 1),
         },
         { label: 'Remove', onSelect: () => remove([key]) },
@@ -272,7 +282,10 @@ function Pane() {
     : columns.map((column) => (column.id === 'number' && selecting ? '50px' : column.width))
   const template = [...(selecting ? ['40px'] : []), ...widths, '40px'].join(' ')
   const moodbarStyle = currentProfile.value?.settings.moodbarStyle ?? 'normal'
-  const line = drag.drag?.target ?? dropAt
+  // Where the rows will be. Played ones may move among themselves.
+  const amongPlayed = drag.drag?.keys.some((key) => places.get(key)! < started) ?? false
+  const aimed = drag.drag?.target ?? dropAt
+  const line = aimed === null || started < 0 || amongPlayed ? aimed : Math.max(aimed, firstPlace())
   const rated = rating === null ? undefined : known.get(rows[places.get(rating) ?? -1]?.trackId ?? 0)
   const unqueued = chosen.filter((key) => !queue.has(key))
 
@@ -296,6 +309,10 @@ function Pane() {
         />
         {twoLines && <SortMenu sorted={sorted} onSort={sort} />}
       </SaveControls>
+      <DynamicBar
+        onStop={() => undoable({ type: 'stopDynamic' }, 'Stopped adding songs')}
+        onGoBack={() => undoable({ type: 'goBack' }, 'Went back to the earlier playlist')}
+      />
       {filtered && (
         <p class="fig-playlist-note">
           {visible.length} of {counted(rows.length)} shown. Clear the filter to move rows.
@@ -358,7 +375,11 @@ function Pane() {
         onDrop={onDrop}
       >
         {rows.length === 0 ? (
-          <p class="fig-empty">The playlist is empty. Add music from the collection.</p>
+          <p class="fig-empty">
+            {endless
+              ? 'Nothing is here. Refill asks for more songs.'
+              : 'The playlist is empty. Add music from the collection.'}
+          </p>
         ) : visible.length === 0 ? (
           <p class="fig-empty">No rows match the filter.</p>
         ) : (
@@ -380,6 +401,7 @@ function Pane() {
                 twoLines={twoLines}
                 moodbarStyle={moodbarStyle}
                 current={row.key === current}
+                played={row.key !== current && isPlayed(places.get(row.key)!)}
                 queued={queue.get(row.key) ?? 0}
                 stopAfter={row.key === working.stopAfter}
                 selecting={selecting}

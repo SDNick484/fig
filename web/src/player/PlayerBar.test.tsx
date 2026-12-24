@@ -7,6 +7,7 @@ import { PlayerBar } from './PlayerBar'
 import { PlayModes } from './PlayModes'
 import { errors, type Setup } from './testPlayer'
 import { canSetVolume, volume } from './volume'
+import { Toaster } from '../ui/Toast'
 
 const made = vi.hoisted((): { one?: Setup } => ({}))
 vi.mock('./store', async () => {
@@ -104,6 +105,30 @@ test('shuffle and repeat are menus that say what is on', async () => {
   await user.click(screen.getByRole('menuitem', { name: 'Repeat song' }))
   expect(player.working.value.repeat).toBe('track')
   expect(button('Repeat song')).toHaveClass('fig-player-on')
+})
+
+test('while endless, shuffle is off and says why, and repeat is off or song', async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <PlayModes />
+      <Toaster />
+    </>,
+  )
+  await act(() => player.dispatch({ type: 'startDynamic', playlistId: 3, name: 'Any', trackIds: [1, 2] }))
+  const shuffle = button('Shuffle is off, because an endless playlist follows the order of its rules.')
+  expect(shuffle).toHaveAttribute('aria-disabled', 'true')
+  await user.click(shuffle)
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent(/^Shuffle is off, because/)
+  await user.click(button('Repeat off'))
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+    'Repeat off ✓', 'Repeat song',
+  ])
+  await user.click(screen.getByRole('menuitem', { name: 'Repeat song' }))
+  expect(player.working.value.repeat).toBe('track')
+  await act(() => player.dispatch({ type: 'stopDynamic' }))
+  expect(button('Shuffle off')).toHaveAttribute('aria-haspopup', 'menu')
 })
 
 test('wide has the modes, the profile, and the volume; the phone has none of them', () => {

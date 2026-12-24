@@ -63,7 +63,8 @@ let server: Server
 let libraryStatus: Answer
 let idsAnswer: (path: string[]) => Answer
 let requests: URL[]
-let player: Record<keyof PlayerCommands, Mock<(...args: unknown[]) => void>>
+type Used = Exclude<keyof PlayerCommands, 'unlock' | 'playEndlessly' | 'goBack'>
+let player: Record<Used, Mock<(...args: unknown[]) => void>>
 
 beforeEach(() => {
   server = library

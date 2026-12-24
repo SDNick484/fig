@@ -15,6 +15,13 @@ export interface Call extends RequestInit {
   path: string
 }
 
+/** The body of POST /api/smart/{id}/next. */
+export interface NextBody {
+  count: number
+  upcoming: number[]
+  recent: number[]
+}
+
 export const errors = {
   missing: () => new ApiError('not_found', 404, 'No such file'),
   login: () => {
@@ -50,6 +57,8 @@ export function setup(options: SetupOptions = {}) {
   for (let id = 1; id <= 40; id++) library.set(id, track(id))
   /** Answers for prepare by track id: a value, an Error to throw, or a function of the body. */
   const prepares = new Map<number, unknown>()
+  /** What the server picks for an endless list. */
+  const picks: { next: (body: NextBody) => unknown } = { next: () => ({ trackIds: [] }) }
   const net = { handle: options.handle ?? (() => undefined) }
 
   async function request(path: string, init: RequestInit): Promise<unknown> {
@@ -71,6 +80,11 @@ export function setup(options: SetupOptions = {}) {
       if (init.method === 'GET') return states.get(init.profileId) ?? null
       states.set(init.profileId, init.body)
       return undefined
+    }
+    if (path.startsWith('/api/smart/')) {
+      const answer = await picks.next(init.body as NextBody)
+      if (answer instanceof Error) throw answer
+      return answer
     }
     const id = Number(path.split('/')[3])
     let answer = prepares.get(id)
@@ -107,8 +121,11 @@ export function setup(options: SetupOptions = {}) {
   }
   const keys = () => player.working.value.rows.map((row) => row.key)
   return {
-    audio, page, calls, events, library, prepares, net, engine, unlock, player, storage, states,
+    audio, page, calls, events, library, prepares, picks, net, engine, unlock, player, storage, states,
     key: (index: number) => keys()[index]!,
+    /** The requests for more songs. */
+    asked: () =>
+      calls.filter(({ path }) => path.startsWith('/api/smart/')).map(({ body }) => body as NextBody),
     /** The track that is current in the playlist. */
     current: () => {
       const { rows, current } = player.working.value

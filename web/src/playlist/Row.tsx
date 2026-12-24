@@ -27,6 +27,8 @@ export interface RowProps {
   twoLines: boolean
   moodbarStyle: MoodbarStyle
   current: boolean
+  /** It has had its turn in an endless list. */
+  played: boolean
   /** Its place in the queue from 1, or 0. */
   queued: number
   stopAfter: boolean
@@ -60,6 +62,7 @@ export function Row(props: RowProps) {
   const classes = ['fig-playlist-row', 'fig-playlist-grid']
   if (twoLines) classes.push('fig-playlist-two')
   if (current) classes.push('fig-current')
+  if (props.played) classes.push('fig-dynamic-played')
   if (track?.missing) classes.push('fig-dim')
   if (selected) classes.push('fig-playlist-selected')
 

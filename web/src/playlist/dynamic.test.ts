@@ -330,6 +330,55 @@ describe('ending', () => {
   })
 })
 
+describe('moving and adding by hand', () => {
+  const five = () => {
+    const p = setup()
+    return { ...p, w: p.play(p.endless(1, 2, 3, 4, 5, 6), 2, 3) }
+  }
+
+  test('an upcoming row moved above the current one goes right after it', () => {
+    const { run, w } = five()
+    const above = run(w, { type: 'move', keys: [key(w, 4), key(w, 5)], before: key(w, 0) })
+    expect([rowIds(above), current(above)]).toEqual([[1, 2, 3, 5, 6, 4], 3])
+    expect(orderIds(above)).toEqual(rowIds(above))
+    const onto = run(w, { type: 'move', keys: [key(w, 5)], before: key(w, 2) })
+    expect(rowIds(onto)).toEqual([1, 2, 3, 6, 4, 5])
+    expect(run(w, { type: 'move', keys: [key(w, 3)], before: key(w, 0) })).toBe(w)
+  })
+
+  test('the current row stays, also among others that move', () => {
+    const { run, w } = five()
+    expect(run(w, { type: 'move', keys: [w.current!], before: null })).toBe(w)
+    const others = run(w, { type: 'move', keys: [w.current!, key(w, 3)], before: null })
+    expect([rowIds(others), current(others)]).toEqual([[1, 2, 3, 5, 6, 4], 3])
+  })
+
+  test('a played row moved down is upcoming again, and Previous no longer goes to it', () => {
+    const { run, back, w } = five()
+    const down = run(w, { type: 'move', keys: [key(w, 1)], before: key(w, 4) })
+    expect(rowIds(down)).toEqual([1, 3, 4, 2, 5, 6])
+    check(down)
+    expect(current(back(down))).toBe(1)
+    const among = run(w, { type: 'move', keys: [key(w, 1), key(w, 5)], before: key(w, 0) })
+    expect(rowIds(among)).toEqual([2, 1, 3, 6, 4, 5])
+  })
+
+  test('songs dropped above the current one go right after it', () => {
+    const { run, w } = five()
+    expect(rowIds(run(w, { type: 'insert', trackIds: [50], before: key(w, 0) }))).toEqual([1, 2, 3, 50, 4, 5, 6])
+    expect(rowIds(run(w, { type: 'insert', trackIds: [50], before: key(w, 4) }))).toEqual([1, 2, 3, 4, 50, 5, 6])
+  })
+
+  test('a row to keep is not trimmed, nor replaced by a refill', () => {
+    const { endless, play, run, at } = setup()
+    const w = play(endless(...range(1, 12)), ...range(2, 6))
+    const kept = run(w, { type: 'setCurrent', key: at(w, 7), keep: key(w, 0) })
+    expect(rowIds(kept)).toEqual([1, ...range(3, 12)])
+    const filled = run(w, { type: 'refill', trackIds: [50, 9, 51], keep: at(w, 9) })
+    expect(rowIds(filled)).toEqual([...range(1, 6), 9, 50, 51])
+  })
+})
+
 describe('undo', () => {
   const undone = (p: ReturnType<typeof setup>, w: Working, snapshot: Working) => {
     const after = p.run(w, { type: 'restore', snapshot })
@@ -492,7 +541,11 @@ test.each([1, 2, 3])('2,000 songs with edits by hand (seed %i)', (seed) => {
         pick('refill', KEEP_UPCOMING, w.current === null ? [] : [trackOf(w, w.current)!])
       } else {
         undo.push(w)
+        const upcoming = w.rows.slice(placeAt(w) + 1).map((row) => row.key)
         step(edits[below(edits.length)]!())
+        // Nothing done by hand makes a song count as played, unheard.
+        const played = new Set(w.rows.slice(0, placeAt(w) + 1).map((row) => row.key))
+        expect(upcoming.filter((k) => played.has(k))).toEqual([])
       }
       topUp()
     }

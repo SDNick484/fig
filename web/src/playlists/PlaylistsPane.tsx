@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { api, ApiError, profileId } from '../api/client'
 import type { PaneTab } from '../paneTab'
 import { commands } from '../player/commands'
+import { KEEP_UPCOMING } from '../playlist/dynamic'
 import { Menu, type MenuItem } from '../ui/Menu'
 import { showToast } from '../ui/Toast'
 import { closeEditor, editor, openEditor, SmartEditor } from './SmartEditor'
@@ -94,24 +95,44 @@ function move(item: Summary, by: 1 | -1): void {
   moves = moves.then(send)
 }
 
-type Use = 'open' | 'append' | 'queue'
+type Use = 'open' | 'append' | 'queue' | 'endless'
 const DONE = { open: 'Opened', append: 'Appended', queue: 'Queued' }
+/** The song to start with, and those an endless list keeps after it. */
+const FIRST_PICKS = { count: 1 + KEEP_UPCOMING, upcoming: [], recent: [] }
 let opened = 0
+
+interface Given {
+  trackIds: number[]
+  /** Of a saved playlist. */
+  name: string
+  revision: number
+}
 
 /** Gives a playlist's tracks to the player. Of several opened, the last one wins. */
 async function give(item: Summary, how: Use): Promise<void> {
-  const mine = how === 'open' ? ++opened : opened
+  const opens = how === 'open' || how === 'endless'
+  const mine = opens ? ++opened : opened
   const profile = profileId.peek()
-  const stale = () => profile !== profileId.peek() || (how === 'open' && mine !== opened)
+  const stale = () => profile !== profileId.peek() || (opens && mine !== opened)
+  // Before the server is asked, while this is still a tap.
+  if (how === 'endless') commands.current.unlock?.()
   try {
     const smart = item.kind === 'smart'
-    const got = await api<{ trackIds: number[]; name: string; revision: number }>(
-      smart ? `/api/smart/${item.id}/tracks` : `/api/playlists/${item.id}`,
-    )
+    const got = await (how === 'endless'
+      ? api<Given>(`/api/smart/${item.id}/next`, { method: 'POST', body: FIRST_PICKS })
+      : api<Given>(smart ? `/api/smart/${item.id}/tracks` : `/api/playlists/${item.id}`))
     if (stale()) return
     const ids = got.trackIds
     if (ids.length === 0 && (smart || how !== 'open')) {
       showToast(smart ? `No tracks match ${item.name}` : `${item.name} is empty`)
+      return
+    }
+    if (how === 'endless') {
+      commands.current.playEndlessly?.(item.id, item.name, ids)
+      showToast(`Playing ${item.name} endlessly`, {
+        label: 'Go back',
+        run: () => commands.current.goBack?.(),
+      })
       return
     }
     if (how === 'append') commands.current.append(ids)
@@ -128,7 +149,7 @@ async function give(item: Summary, how: Use): Promise<void> {
     )
   } catch (error) {
     if (stale()) return
-    const verb = DONE[how].toLowerCase()
+    const verb = how === 'endless' ? 'played endlessly' : DONE[how].toLowerCase()
     showToast(`${item.name} could not be ${verb}. ${(error as ApiError).message}`, {
       label: 'Retry',
       run: () => void give(item, how),
@@ -221,6 +242,7 @@ function Row({ item, at, up, down, onDeleted }: RowProps) {
     { label: 'Delete', onSelect: () => ask('delete') },
   ]
   if (item.kind === 'smart') {
+    items.unshift({ label: 'Play endlessly', onSelect: () => void give(item, 'endless') })
     items.push({
       label: 'Edit rules',
       // The menu has given the focus back to its button, which gets it again later.

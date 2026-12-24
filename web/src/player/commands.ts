@@ -20,6 +20,12 @@ export interface PlayerCommands {
   togglePlay(): void
   /** Takes back the last replace or removal. Missing until the player can. */
   undo?(): void
+  /** For a tap that plays something once the server has answered: iOS needs to see the tap. */
+  unlock?(): void
+  /** Replaces the working playlist with an endless one that starts with `ids`, and plays it. */
+  playEndlessly?(playlistId: number, name: string, ids: number[]): void
+  /** Ends the endless playlist, and brings back the one it replaced. */
+  goBack?(): void
 }
 
 const nothing = () => {}

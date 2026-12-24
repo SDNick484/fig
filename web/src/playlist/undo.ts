@@ -15,6 +15,11 @@ export class Undo {
     if (this.#snapshots.length > STEPS) this.#snapshots.shift()
   }
 
+  /** What undo() would return: the same object for as long as it is the last step. */
+  get last(): Working | null {
+    return this.#snapshots.at(-1) ?? null
+  }
+
   undo(): Working | null {
     return this.#snapshots.pop() ?? null
   }
