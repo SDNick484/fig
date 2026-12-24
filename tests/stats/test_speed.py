@@ -1,11 +1,12 @@
 """Spec 11: a level opens in under 300 ms with 15,000 tracks."""
 
-import time
+from functools import partial
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tests.factories import make_profile, make_track
+from tests.timing import quick
 
 
 def test_context_calls_are_quick(client: TestClient, app: FastAPI) -> None:
@@ -31,9 +32,7 @@ def test_context_calls_are_quick(client: TestClient, app: FastAPI) -> None:
     headers = {"X-Fig-Profile": str(profile)}
     # Tracks by the large artist, on a compilation and not, and one by a small one.
     for path in ("home", tracks[0], tracks[20], tracks[13]):
-        started = time.perf_counter()
-        response = client.get(f"/api/context/{path}", headers=headers)
-        seconds = time.perf_counter() - started
+        ask = partial(client.get, f"/api/context/{path}", headers=headers)
+        response = quick(ask, 0.3, str(path))
         assert response.status_code == 200
         assert any(response.json().values())
-        assert seconds < 0.3, f"{path}: {seconds:.3f} s"
