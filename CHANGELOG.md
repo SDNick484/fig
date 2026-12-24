@@ -69,7 +69,9 @@ One line per change, added at the end of this file. The oldest release comes fir
 - MCP service, in `mcp/`: Claude can search the library and read the plays and playlists of the listener who signed in, and can save a new playlist if that is turned on.
 - MCP service container: `fig-mcp`, off unless the compose profile `mcp` is on, released with the same version as fig, and a [guide](docs/mcp.md) to setting it up behind Cloudflare Access.
 
-## Unreleased
+## 0.2.0 - 2026-12-24
 
 - Rating in the playlist: tap a star of a row, or the stars that are now in its three-dot menu. A tap no longer has to go through a separate bar.
 - Install guide: what to do when Docker in an LXC container cannot set memory limits.
+
+## Unreleased
