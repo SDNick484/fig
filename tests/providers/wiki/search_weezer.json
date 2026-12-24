@@ -1,0 +1,39 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 33308,
+    "ns": 0,
+    "title": "Weezer",
+    "index": 1,
+    "description": "American rock band",
+    "extract": "Weezer is an American rock band formed in Los Angeles, California, in 1992. Since 2001, the band has consisted of Rivers Cuomo (lead vocals, guitar, keyboards), Patrick Wilson (drums), Brian Bell (guitar, keyboards, backing vocals), and Scott Shriner (bass, keyboards, backing vocals). They have sold"
+   },
+   {
+    "pageid": 198474,
+    "ns": 0,
+    "title": "Pinkerton (album)",
+    "index": 2,
+    "description": "1996 studio album by Weezer",
+    "extract": "Pinkerton is the second studio album by the American rock band Weezer, released on September 24, 1996, by DGC Records. The guitarist and vocalist Rivers Cuomo wrote most of Pinkerton while studying at Harvard University, after abandoning plans for a rock opera, Songs from the Black Hole. It was the "
+   },
+   {
+    "pageid": 836318,
+    "ns": 0,
+    "title": "Weezer (Blue Album)",
+    "index": 3,
+    "description": "1994 studio album by Weezer",
+    "extract": "Weezer (commonly known as the Blue Album) is the debut studio album by the American rock band Weezer, released on May 10, 1994, by DGC Records. It was produced by Ric Ocasek."
+   },
+   {
+    "pageid": 182572,
+    "ns": 0,
+    "title": "Weezer (Green Album)",
+    "index": 6,
+    "description": "2001 studio album by Weezer",
+    "extract": "Weezer (also known as the Green Album) is the third studio album by American rock band Weezer. It was released on May 15, 2001, by Geffen Records. It was the second Weezer album produced by Ric Ocasek, who produced their debut album. It is the only studio album to feature bassist Mikey Welsh, who le"
+   }
+  ]
+ }
+}

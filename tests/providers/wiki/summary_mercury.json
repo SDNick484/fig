@@ -1,0 +1,13 @@
+{
+ "type": "disambiguation",
+ "title": "Mercury",
+ "description": "Topics referred to by the same term",
+ "lang": "en",
+ "content_urls": {
+  "desktop": {
+   "page": "https://en.wikipedia.org/wiki/Mercury"
+  }
+ },
+ "extract": "Mercury most commonly refers to:Mercury (planet), the closest planet to the Sun\nMercury (element), a chemical element\nMercury (mythology), a Roman deity",
+ "extract_html": "<p><b>Mercury</b> most commonly refers to:</p><ul><li>Mercury (planet), the closest planet to the Sun</li>\n<li>Mercury (element), a chemical element</li>\n<li>Mercury (mythology), a Roman deity</li></ul>"
+}

@@ -1,0 +1,18 @@
+{
+ "type": "standard",
+ "title": "Abbey Road",
+ "description": "1969 studio album by the Beatles",
+ "thumbnail": {
+  "source": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/The_Beatles_Abbey_Road_album_cover.jpg/330px-The_Beatles_Abbey_Road_album_cover.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "width": 330,
+  "height": 330
+ },
+ "lang": "en",
+ "content_urls": {
+  "desktop": {
+   "page": "https://en.wikipedia.org/wiki/Abbey_Road"
+  }
+ },
+ "extract": "Abbey Road is the eleventh studio album by the English rock band the Beatles, released on 26 September 1969 by Apple Records. It is the last album the group recorded – although Let It Be had mostly been recorded earlier, its release was delayed due to production issues. Abbey Road was mostly recorded in April, July and August 1969, and topped the record charts in both the United States and the United Kingdom. A double A-side single from the album, \"Something\" / \"Come Together\", was released in October, which also topped the charts in the US.",
+ "extract_html": "<p><i><b>Abbey Road</b></i> is the eleventh studio album by the English rock band the Beatles, released on 26 September 1969 by Apple Records. It is the last album the group recorded – although <i>Let It Be</i> had mostly been recorded earlier, its release was delayed due to production issues. <i>Abbey Road</i> was mostly recorded in April, July and August 1969, and topped the record charts in both the United States and the United Kingdom. A double A-side single from the album, \"Something\" / \"Come Together\", was released in October, which also topped the charts in the US.</p>"
+}

@@ -1,0 +1,39 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 21231,
+    "ns": 0,
+    "title": "Nirvana (band)",
+    "index": 1,
+    "description": "American rock band (1987–1994)",
+    "extract": "Nirvana was an American rock band formed in Aberdeen, Washington, in 1987. Founded by lead singer and guitarist Kurt Cobain and bassist Krist Novoselic, the band went through a succession of drummers, most notably Chad Channing, before recruiting Dave Grohl in 1990. Nirvana's success popularized alt"
+   },
+   {
+    "pageid": 143294,
+    "ns": 0,
+    "title": "Nevermind",
+    "index": 2,
+    "description": "1991 studio album by Nirvana",
+    "extract": "Nevermind is the second studio album by American rock band Nirvana, released on September 24, 1991, by DGC Records. Produced by Butch Vig, Nevermind features a more polished, radio-friendly sound than the band's prior work. It was recorded at Sound City Studios in Van Nuys, California, and Smart Stu"
+   },
+   {
+    "pageid": 16707,
+    "ns": 0,
+    "title": "Kurt Cobain",
+    "index": 3,
+    "description": "American rock musician (1967–1994)",
+    "extract": "Kurt Donald Cobain (February 20, 1967 – c. April 5, 1994) was an American rock musician. A founder of the grunge band Nirvana, he was the band's lead singer, guitarist, and primary songwriter from 1987 until his suicide in 1994. Through his angsty songwriting and anti-establishment persona, he broad"
+   },
+   {
+    "pageid": 4276517,
+    "ns": 0,
+    "title": "Nirvana discography",
+    "index": 4,
+    "description": "",
+    "extract": "The discography of Nirvana, an American rock band, consists of three studio albums, twenty-one singles, five live albums, two extended plays, four compilation albums, and three box sets."
+   }
+  ]
+ }
+}

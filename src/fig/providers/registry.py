@@ -3,6 +3,7 @@ from fig.registry import resolve
 
 PROVIDERS: list[str] = [
     # "fig.providers.example:PROVIDER",
+    "fig.providers.wikipedia:PROVIDER",
 ]
 
 

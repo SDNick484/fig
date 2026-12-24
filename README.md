@@ -71,3 +71,4 @@ One line per feature, added at the end of this table.
 | Collection | Browse by up to three levels, filter with words and `column:value`, and add to the playlist with a plus button, a menu, a double-click, or a drag |
 | Profiles and settings | Choose who is listening, be asked again on a shared device after a break, and set streaming quality, moodbar style, profile details, and library scans |
 | Local covers | Cover art from the file or its folder, served at 64, 300, and 1000 px |
+| Wiki | A Wikipedia summary and picture for the artist, album, or title, with nothing shown when in doubt |
