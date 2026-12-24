@@ -8,6 +8,8 @@ ROUTERS: list[str] = [
     "fig.api.tracks:router",
     "fig.api.playlists:router",
     "fig.api.device:router",
+    "fig.api.stats:router",
+    "fig.api.context:router",
 ]
 
 

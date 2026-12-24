@@ -12,6 +12,11 @@ from fig.errors import ApiError
 _ID = re.compile(r"[0-9]{1,18}")
 
 
+def parse_id(text: str) -> int | None:
+    """The id that a header or a path names, or None if it cannot be one."""
+    return int(text) if _ID.fullmatch(text) else None
+
+
 def get_db(request: Request) -> Database:
     db: Database = request.app.state.db
     return db
@@ -22,8 +27,8 @@ def require_profile(
     x_fig_profile: Annotated[str | None, Header()] = None,
 ) -> int:
     """The id of the profile that X-Fig-Profile names."""
-    if x_fig_profile is not None and _ID.fullmatch(x_fig_profile):
-        profile_id = int(x_fig_profile)
+    profile_id = None if x_fig_profile is None else parse_id(x_fig_profile)
+    if profile_id is not None:
         with db.read() as conn:
             if conn.execute("SELECT 1 FROM profiles WHERE id = ?", (profile_id,)).fetchone():
                 return profile_id

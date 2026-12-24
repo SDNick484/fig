@@ -13,7 +13,23 @@ _LARGEST_ID = 2**63 - 1
 def load_track_stats(
     conn: sqlite3.Connection, ids: Sequence[int], profile_id: int
 ) -> dict[int, TrackStatsModel]:
-    """One profile's statistics for each of the ids. All empty until they are recorded."""
+    """One profile's statistics for each of the ids, empty where there are none."""
+    rows = conn.execute(
+        "SELECT track_id, play_count, skip_count, score, rating, first_played, last_played"
+        " FROM stats WHERE profile_id = ? AND track_id IN (SELECT value FROM json_each(?))",
+        (profile_id, json.dumps(list(ids))),
+    )
+    found = {
+        row["track_id"]: TrackStatsModel(
+            play_count=row["play_count"],
+            skip_count=row["skip_count"],
+            score=row["score"],
+            rating=row["rating"],
+            first_played=row["first_played"],
+            last_played=row["last_played"],
+        )
+        for row in rows
+    }
     empty = TrackStatsModel(
         play_count=0,
         skip_count=0,
@@ -22,7 +38,7 @@ def load_track_stats(
         first_played=None,
         last_played=None,
     )
-    return dict.fromkeys(ids, empty)
+    return {i: found.get(i, empty) for i in ids}
 
 
 def track_models(conn: sqlite3.Connection, ids: Sequence[int], profile_id: int) -> list[TrackModel]:
