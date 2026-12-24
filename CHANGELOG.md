@@ -34,3 +34,4 @@ One line per change, added at the end of this file.
 - Moodbar storage and jobs: `GET /api/moodbar/{trackId}` builds a moodbar in the background, uses a `.mood` file beside the track first, and a backfill job builds the rest.
 - Wiki: a Wikipedia summary of the artist, album, or title at `/api/wiki/{trackId}`, shown only when it is clearly the right article.
 - Playlists tab: saved and smart playlists to open, append, queue, rename, and delete, and a smart playlist editor with a live preview.
+- LRCLIB lyrics: an exact match, then a strict search, for songs without lyrics of their own.
