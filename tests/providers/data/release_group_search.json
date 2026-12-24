@@ -1,0 +1,168 @@
+{
+ "created": "2026-12-24T01:14:33.781Z",
+ "count": 9,
+ "offset": 0,
+ "release-groups": [
+  {
+   "id": "1b022e01-4da6-387b-8658-8678046e4cef",
+   "score": 100,
+   "primary-type": "Album",
+   "title": "Nevermind",
+   "first-release-date": "1991-09-24",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "21590daa-5b86-327d-b090-05f2546d2d4a",
+   "score": 91,
+   "primary-type": "Album",
+   "secondary-types": [
+    "Compilation"
+   ],
+   "title": "Nevermind Sessions",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "7391e561-4218-4b33-aba3-0c575e182db1",
+   "score": 91,
+   "primary-type": "Single",
+   "secondary-types": [
+    "Remix"
+   ],
+   "title": "Nevermind way",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "f12e9382-7d56-4a07-8893-b0a44b288312",
+   "score": 85,
+   "primary-type": "Single",
+   "secondary-types": [
+    "Compilation"
+   ],
+   "title": "Nevermind: The Singles",
+   "first-release-date": "2011-11-25",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "83d6f693-9545-377d-ab94-f5de03823eed",
+   "score": 81,
+   "primary-type": "Other",
+   "secondary-types": [
+    "Interview"
+   ],
+   "title": "Nevermind, It’s an Interview",
+   "first-release-date": "1992",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "fbf5ad0f-4da4-3529-8bb4-03a66b01b863",
+   "score": 81,
+   "primary-type": "Album",
+   "secondary-types": [
+    "Compilation"
+   ],
+   "title": "Nevermind / All Apologies",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "7278fd8c-6087-4a0b-a914-53d80ef32e33",
+   "score": 81,
+   "primary-type": "Other",
+   "title": "Nevermind Demos & Outtakes",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "9007f156-33a8-40a1-a29a-4b47d6192005",
+   "score": 81,
+   "primary-type": "Album",
+   "secondary-types": [
+    "Compilation"
+   ],
+   "title": "Nevermind...Well, Whatever Version",
+   "first-release-date": "2021",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "51bc9358-dc33-3536-93e5-ad12db61c9ce",
+   "score": 81,
+   "primary-type": "Album",
+   "secondary-types": [
+    "Compilation"
+   ],
+   "title": "Breed: The Nevermind Sessions",
+   "first-release-date": "2002",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  }
+ ]
+}

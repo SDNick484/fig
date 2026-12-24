@@ -74,3 +74,4 @@ One line per feature, added at the end of this table.
 | Wiki | A Wikipedia summary and picture for the artist, album, or title, with nothing shown when in doubt |
 | Playlists tab | Open, append, queue, rename, or delete saved and smart playlists, and edit the rules of a smart one while you watch what matches |
 | Online lyrics | Lyrics from LRCLIB for songs that have none of their own, unless `FIG_PROVIDERS_ENABLED` is `false` |
+| Fetched covers | An album without a cover of its own gets one from the Cover Art Archive, unless providers are turned off |
