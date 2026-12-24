@@ -63,3 +63,4 @@ One line per feature, added at the end of this table.
 |---|---|
 | Screen layouts | A tab sidebar beside the playlist on wider screens, with an edge you can drag from 1000 px, and one pane at a time on a phone |
 | Safe access from away | Requests through a Cloudflare Tunnel need a valid Cloudflare Access login. At home, no login is needed |
+| Music tab | The playing song with its rating, score, and play counts, more by the same artist, and recent, newest, and favorite music when nothing plays |

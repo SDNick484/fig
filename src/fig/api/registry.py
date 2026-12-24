@@ -11,6 +11,7 @@ ROUTERS: list[str] = [
     "fig.api.stats:router",
     "fig.api.context:router",
     "fig.api.collection:router",
+    "fig.api.albums:router",
 ]
 
 
