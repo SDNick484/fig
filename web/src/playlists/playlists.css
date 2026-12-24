@@ -1,0 +1,161 @@
+/* The Playlists tab and the smart playlist editor. */
+
+.fig-playlists-pane {
+  position: relative;
+}
+
+.fig-playlists-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fig-playlists-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.fig-playlists-count {
+  flex: none;
+  color: var(--ink-soft);
+}
+
+.fig-playlists-question {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 0;
+}
+
+.fig-playlists-question > input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.fig-playlists-problem {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 4px solid var(--warn);
+  font-weight: bold;
+}
+
+.fig-playlists-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--context);
+}
+
+.fig-playlists-editor-full {
+  position: fixed;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.fig-playlists-form,
+.fig-playlists-form > fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fig-playlists-form {
+  padding: 10px;
+}
+
+.fig-playlists-form > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fig-playlists-form > .fig-box {
+  flex: none;
+}
+
+.fig-playlists-field {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.fig-playlists-term {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.fig-playlists-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.fig-playlists-line > input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The remove button stays beside the field, however narrow the sidebar is. */
+.fig-playlists-choice {
+  flex-wrap: nowrap;
+}
+
+.fig-playlists-choice > select {
+  flex: 1;
+  min-width: 0;
+}
+
+.fig-playlists-field > input,
+.fig-playlists-field > select {
+  min-width: 0;
+  width: 100%;
+}
+
+.fig-playlists-length {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fig-playlists-number {
+  width: 70px;
+}
+
+.fig-playlists-remove {
+  margin-left: auto;
+}
+
+.fig-playlists-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fig-playlists-preview {
+  margin: 0;
+  padding-left: 22px;
+}

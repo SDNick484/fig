@@ -133,3 +133,18 @@ describe('the answer', () => {
     expect(loginNeeded.value).toBe(false)
   })
 })
+
+describe('what an error carries beside `error`', () => {
+  test('is kept as details', async () => {
+    fetchMock.mockResolvedValue(
+      answer('{"error":{"code":"bad_rule","message":"No"},"term":null,"revision":4}', 400),
+    )
+    const error = await failure(api('/api/smart'))
+    expect(error.details).toEqual({ term: null, revision: 4 })
+  })
+
+  test('is undefined when there is nothing', async () => {
+    fetchMock.mockResolvedValue(answer('{"error":{"code":"gone","message":"No"}}', 404))
+    expect((await failure(api('/api/x'))).details).toBeUndefined()
+  })
+})

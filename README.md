@@ -72,3 +72,4 @@ One line per feature, added at the end of this table.
 | Profiles and settings | Choose who is listening, be asked again on a shared device after a break, and set streaming quality, moodbar style, profile details, and library scans |
 | Local covers | Cover art from the file or its folder, served at 64, 300, and 1000 px |
 | Wiki | A Wikipedia summary and picture for the artist, album, or title, with nothing shown when in doubt |
+| Playlists tab | Open, append, queue, rename, or delete saved and smart playlists, and edit the rules of a smart one while you watch what matches |
