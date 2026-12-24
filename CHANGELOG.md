@@ -22,3 +22,4 @@ One line per change, added at the end of this file.
 - Profiles API: list, create, rename, recolor, and delete profiles. Names are unique, an Access email picks the matching profile, and the email is never returned.
 - Background jobs: a queue in the database and one low-priority worker process, which waits during a transcode, retries failures, and is replaced if it dies.
 - Playback lab page at `/lab/playback`, to test locked screen playback on a real iPad and iPhone.
+- Smart playlists API: rules compiled to parameterized SQL, a preview, and five ready-made lists for each profile.

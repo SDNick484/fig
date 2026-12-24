@@ -138,6 +138,28 @@ def replace(
     return revision + 1
 
 
+def set_rules(
+    conn: sqlite3.Connection,
+    profile_id: int,
+    playlist_id: int,
+    rules: Mapping[str, object],
+    *,
+    base_revision: int,
+) -> int:
+    """Replace the rules of a smart playlist and return its new revision."""
+    row = find(conn, profile_id, playlist_id)
+    if row["kind"] != "smart":
+        raise ValueError("a static playlist has no rules")
+    revision: int = row["revision"]
+    if base_revision != revision:
+        raise StaleRevision(revision)
+    conn.execute(
+        "UPDATE playlists SET rules = ?, revision = ?, updated_at = ? WHERE id = ?",
+        (json.dumps(rules), revision + 1, int(time.time()), playlist_id),
+    )
+    return revision + 1
+
+
 def rename(conn: sqlite3.Connection, profile_id: int, playlist_id: int, name: str) -> None:
     find(conn, profile_id, playlist_id)
     conn.execute(
