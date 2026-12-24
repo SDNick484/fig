@@ -13,3 +13,4 @@ One line per change, added at the end of this file.
 - Tag reader: tags, technical properties, embedded covers, and lyrics from audio files.
 - Provider interface and cache for lyrics, wiki, and cover lookups, with rate limits and safe redirects.
 - Player engine: one audio element with retries, the next track held in memory, and a check of the formats the browser can play.
+- Moodbar builder: a numpy port of the reference, and decoding with ffmpeg.
