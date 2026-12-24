@@ -8,7 +8,9 @@ from PIL import Image, JpegImagePlugin
 
 from fig.covers import store as store_module
 from fig.covers.store import MOST_BYTES, SIZES, BadImage, CoverStore
+from fig.locks import Busy, exclusive
 from tests.covers.images import BLUE, GREEN, RED, picture
+from tests.processes import Start
 
 
 def opened(store: CoverStore, hash: str, size: int = 1000) -> Image.Image:
@@ -181,3 +183,56 @@ def test_the_exif_orientation_is_applied_and_metadata_is_stripped(store: CoverSt
     assert near(pixel(stored, (20, 10)), RED)
     assert near(pixel(stored, (20, 70)), BLUE)
     assert not {"exif", "comment", "icc_profile"} & set(stored.info)
+
+
+# Says when it begins and ends to decode, and stays a while in between if it is alone.
+DECODE = """
+import io, os, sys, time
+from pathlib import Path
+from PIL import Image
+from fig.covers import store
+
+root, log, color = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+events = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+original = store._decode
+
+def decode(data):
+    os.write(events, b"begin\\n")
+    end = time.monotonic() + 0.3
+    while time.monotonic() < end and Path(log).read_text().count("begin") < 2:
+        time.sleep(0.005)
+    try:
+        return original(data)
+    finally:
+        os.write(events, b"end\\n")
+
+store._decode = decode
+out = io.BytesIO()
+Image.new("RGB", (3000, 3000), color).save(out, "PNG")
+print("ready", flush=True)
+sys.stdin.readline()
+print(store.CoverStore(root, root).put(out.getvalue()), flush=True)
+"""
+
+
+def test_two_processes_decode_one_after_the_other(start: Start, tmp_path: Path) -> None:
+    log = tmp_path / "events"
+    roots = tmp_path / "covers", tmp_path / "wiki-thumbnails"  # stores of one data folder
+    processes = [
+        start(DECODE, root, log, color) for root, color in zip(roots, ("red", "blue"), strict=True)
+    ]
+    assert [process.hear() for process in processes] == ["ready", "ready"]
+    for process in processes:
+        process.tell()
+    hashes = [process.hear() for process in processes]
+    assert all(CoverStore(root, root).has(h) for root, h in zip(roots, hashes, strict=True))
+    assert log.read_text().split() == ["begin", "end", "begin", "end"]
+
+
+def test_an_image_whose_turn_does_not_come_is_not_a_bad_one(
+    store: CoverStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(store_module, "DECODE_WAIT", 0.02)
+    with exclusive(store._decoding, 0), pytest.raises(Busy):
+        store.put(picture())
+    store.put(picture())

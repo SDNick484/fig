@@ -14,6 +14,7 @@ from fig.app import create_app
 from fig.config import Settings
 from fig.db import Database, migrate
 from scripts.make_fixtures import make_fixtures
+from tests.processes import Start, children
 
 
 @pytest.fixture(scope="session")
@@ -69,3 +70,10 @@ def client(app: FastAPI) -> Iterator[TestClient]:
     """A client that sends the header every change needs. Runs startup and shutdown."""
     with TestClient(app, headers={"X-Requested-With": "XMLHttpRequest"}) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def start() -> Iterator[Start]:
+    """Starts Python code in other processes, and ends them with the test."""
+    with children() as start:
+        yield start

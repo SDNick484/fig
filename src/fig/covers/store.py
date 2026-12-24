@@ -12,13 +12,14 @@ import io
 import os
 import re
 import tempfile
-import threading
 import time
 import warnings
 from collections.abc import Container
 from pathlib import Path
 
 from PIL import Image
+
+from fig.locks import exclusive
 
 SIZES: tuple[int, ...] = (64, 300, 1000)
 MOST_BYTES = 30 * 1024 * 1024
@@ -41,8 +42,9 @@ _ORIENTATION = {
 Image.MAX_IMAGE_PIXELS = MOST_PIXELS
 warnings.filterwarnings("error", category=Image.DecompressionBombWarning)
 
-# One image at a time is decoded: a large one takes hundreds of megabytes.
-_decoding = threading.Lock()
+# One image at a time is decoded, in the web server and the job worker together: a large
+# one takes hundreds of megabytes. This is how long to wait for the others, in seconds.
+DECODE_WAIT = 20.0
 
 
 class BadImage(Exception):
@@ -104,10 +106,14 @@ def _write(path: Path, image: Image.Image) -> None:
 
 class CoverStore:
     def __init__(self, root: Path, music_dir: Path) -> None:
-        """`root` holds the stored covers. The library in `music_dir` is only read."""
+        """`root` holds the stored covers. The library in `music_dir` is only read.
+
+        `root` is directly in the data folder, whose stores all decode in turn.
+        """
         self.root = root
         self.originals = root.with_name("chosen-covers")
         self.music_dir = music_dir
+        self._decoding = root.parent / "locks" / "decoding.lock"
 
     def path(self, hash: str, size: int) -> Path:
         if not _HASH.fullmatch(hash):
@@ -122,14 +128,15 @@ class CoverStore:
     def put(self, data: bytes) -> str:
         """Store the image in every size and return its hash. Raises BadImage.
 
-        None is enlarged. The same data is decoded and stored only once.
+        None is enlarged. The same data is decoded and stored only once. Raises
+        fig.locks.Busy, which says nothing about the image, if its turn does not come.
         """
         if len(data) > MOST_BYTES:
             raise BadImage("too large a file")
         hash = hashlib.sha256(data).hexdigest()
         if self.has(hash):
             return hash
-        with _decoding:
+        with exclusive(self._decoding, DECODE_WAIT):
             if self.has(hash):
                 return hash
             image = _decode(data)

@@ -16,6 +16,7 @@ from fig.covers.chosen import UnknownTrack, choose_cover, forget_cover
 from fig.covers.store import MOST_BYTES, BadImage, CoverStore
 from fig.db import Database
 from fig.errors import ApiError
+from fig.locks import Busy
 
 router = APIRouter()
 
@@ -60,6 +61,8 @@ def _choose(db: Database, store: CoverStore, track_id: int, data: bytes) -> Chos
         raise _no_track() from None
     except BadImage as error:
         raise ApiError(400, "bad_image", f"The image cannot be used: {error}") from error
+    except Busy:
+        raise ApiError(503, "busy", "fig is busy with other images. Try again") from None
 
 
 @router.put("/api/albums/{track_id}/cover")
