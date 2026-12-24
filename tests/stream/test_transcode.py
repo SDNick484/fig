@@ -315,6 +315,14 @@ def gone(pid: int) -> bool:
     return False
 
 
+def group_gone(group: int) -> bool:
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return True
+    return False
+
+
 @pytest.fixture
 def running(setup: Setup, ffmpeg: FakeFfmpeg) -> Callable[[], int]:
     def start() -> int:
@@ -339,8 +347,8 @@ def test_stop_kills_ffmpeg(setup: Setup, running: Callable[[], int]) -> None:
     setup.transcoder.stop()
     assert time.monotonic() - began < 3
     assert gone(pid)
-    with pytest.raises(ProcessLookupError):
-        os.killpg(pid, 0)
+    # The child is killed too, but it is there until the system, now its parent, has reaped it.
+    wait_for(lambda: group_gone(pid), "the end of ffmpeg's child")
     assert list(setup.folder.iterdir()) == []
     assert worker._holders == 0
     assert setup.transcoder._failures == {}
