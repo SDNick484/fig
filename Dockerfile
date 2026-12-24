@@ -28,5 +28,7 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/api/health || exit 1
 # No proxy headers: the client address must be the real peer, not a header.
+# A paused player keeps its connection open, so a stop must not wait for it to close.
 CMD ["uvicorn", "--factory", "fig.app:create_app_from_env", \
-     "--host", "0.0.0.0", "--port", "8080", "--no-proxy-headers", "--no-server-header"]
+     "--host", "0.0.0.0", "--port", "8080", "--no-proxy-headers", "--no-server-header", \
+     "--timeout-graceful-shutdown", "3"]

@@ -36,3 +36,4 @@ One line per change, added at the end of this file.
 - Playlists tab: saved and smart playlists to open, append, queue, rename, and delete, and a smart playlist editor with a live preview.
 - LRCLIB lyrics: an exact match, then a strict search, for songs without lyrics of their own.
 - Missing covers are fetched in the background from the Cover Art Archive, once per album.
+- Streaming: original files with range requests, and AAC conversion with ffmpeg, one track at a time, in a cache with a size limit.

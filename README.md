@@ -75,3 +75,4 @@ One line per feature, added at the end of this table.
 | Playlists tab | Open, append, queue, rename, or delete saved and smart playlists, and edit the rules of a smart one while you watch what matches |
 | Online lyrics | Lyrics from LRCLIB for songs that have none of their own, unless `FIG_PROVIDERS_ENABLED` is `false` |
 | Fetched covers | An album without a cover of its own gets one from the Cover Art Archive, unless providers are turned off |
+| Playback anywhere | A browser gets the original file when it can play it, and otherwise an AAC copy at 160 kbps. Away from home, large files are converted too, which saves data |
