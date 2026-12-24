@@ -135,7 +135,8 @@ def test_without_a_build(client: TestClient, settings: Settings, tmp_path: Path)
 
 
 def test_only_reads_are_served_the_frontend(settings: Settings, web: Path) -> None:
-    client = TestClient(create_app(replace(settings, web_dir=web)))
+    headers = {"X-Requested-With": "XMLHttpRequest"}
+    client = TestClient(create_app(replace(settings, web_dir=web)), headers=headers)
     assert client.post("/some/page").status_code == 404
     assert client.post("/api/health").status_code == 405
     assert client.post("/api/health").json()["error"]["code"] == "method_not_allowed"

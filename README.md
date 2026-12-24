@@ -42,13 +42,13 @@ check for those too.
 |---|---|---|
 | `FIG_MUSIC_DIR` | `/music` | The library. Never written to |
 | `FIG_DATA_DIR` | `/data` | Database and caches |
-| `FIG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names the server answers to |
+| `FIG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names and addresses the server answers to, separated by commas. Include the tunnel host name |
 | `FIG_SCAN_INTERVAL_MINUTES` | `30` | Time between library scans |
 | `FIG_TRANSCODE_CACHE_MB` | `1024` | Size limit of the transcode cache |
 | `FIG_PROVIDERS_ENABLED` | `true` | Lyrics, wiki, and cover lookups |
 | `FIG_WIKI_LANGUAGE` | `en` | Wikipedia language |
-| `FIG_ACCESS_TEAM_DOMAIN` | unset | Cloudflare Access team domain |
-| `FIG_ACCESS_AUDIENCE` | unset | Cloudflare Access audience tag |
+| `FIG_ACCESS_TEAM_DOMAIN` | unset | Cloudflare Access team domain, as a plain host name such as `<team>.cloudflareaccess.com`. Set it together with the audience |
+| `FIG_ACCESS_AUDIENCE` | unset | Audience (AUD) tag of the Cloudflare Access application. Without both, requests from a tunnel are refused |
 | `FIG_WEB_DIR` | `web/dist` in a checkout | The built frontend |
 
 ## License
@@ -62,3 +62,4 @@ One line per feature, added at the end of this table.
 | Feature | Description |
 |---|---|
 | Screen layouts | A tab sidebar beside the playlist on wider screens, with an edge you can drag from 1000 px, and one pane at a time on a phone |
+| Safe access from away | Requests through a Cloudflare Tunnel need a valid Cloudflare Access login. At home, no login is needed |
