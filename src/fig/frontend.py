@@ -1,0 +1,37 @@
+"""Serve the built frontend for whatever no route matched, outside /api."""
+
+from pathlib import Path
+
+from starlette.responses import FileResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+
+class Frontend:
+    def __init__(self, web_dir: Path | None, not_found: ASGIApp) -> None:
+        self.web_dir = web_dir
+        self.not_found = not_found
+
+    def _find(self, path: str) -> FileResponse | None:
+        if self.web_dir is None or path == "/api" or path.startswith("/api/"):
+            return None
+        root = self.web_dir.resolve()
+        index = root / "index.html"
+        if not index.is_file():
+            return None
+        try:
+            file = (root / path.lstrip("/")).resolve()
+            found = file != index and file.is_relative_to(root) and file.is_file()
+        except (OSError, ValueError):  # a name too long, or with a null byte
+            found = False
+        if found:
+            return FileResponse(file)
+        # Always revalidate the page, so a new build is picked up.
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] in ("GET", "HEAD"):
+            response = self._find(scope["path"])
+            if response is not None:
+                await response(scope, receive, send)
+                return
+        await self.not_found(scope, receive, send)

@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            pyproject.toml
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: make setup-py
+      - run: make -j check-py
+        env:
+          # Empty until the secret is set, and for pull requests from forks.
+          PRIVACY_LIST: ${{ secrets.PRIVACY_LIST }}
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: make setup-web
+      - run: make -j check-web
+
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build -t fig:ci .
+      - name: Start it against an empty library
+        run: |
+          mkdir "$RUNNER_TEMP/music"
+          docker run -d --name fig --read-only --tmpfs /tmp \
+            -v "$RUNNER_TEMP/music:/music:ro" -v fig-data:/data \
+            -p 127.0.0.1:8080:8080 fig:ci
+          for attempt in $(seq 1 60); do
+            curl -fsS http://localhost:8080/api/health -o health.json && break
+            sleep 1
+          done
+          cat health.json
+          jq -e '.database == "ok" and .library == "ok"' health.json
+          curl -fsS http://localhost:8080/ -o index.html
+          grep -q '<div id="app">' index.html
+          test "$(docker exec fig id -u)" = 10001
+          docker exec fig ffmpeg -version
+      - name: Show the container log
+        if: failure()
+        run: docker logs fig

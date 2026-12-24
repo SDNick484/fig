@@ -1,0 +1,8 @@
+# Append-only files: a local merge keeps the lines of both sides.
+CHANGELOG.md merge=union
+README.md merge=union
+src/fig/api/registry.py merge=union
+src/fig/jobs/registry.py merge=union
+src/fig/providers/registry.py merge=union
+web/src/sidebar/registry.ts merge=union
+web/src/context/registry.ts merge=union

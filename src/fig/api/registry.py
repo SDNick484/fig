@@ -1,0 +1,18 @@
+# One router per line, as "module:name". Append at the end. Routes include the /api prefix.
+from fastapi import APIRouter
+
+from fig.registry import resolve
+
+ROUTERS: list[str] = [
+    "fig.api.health:router",
+]
+
+
+def load_routers() -> list[APIRouter]:
+    routers = []
+    for spec in ROUTERS:
+        router = resolve(spec)
+        if not isinstance(router, APIRouter):
+            raise TypeError(f"{spec} is not an APIRouter")
+        routers.append(router)
+    return routers
