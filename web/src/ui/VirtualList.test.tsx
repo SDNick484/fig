@@ -118,3 +118,46 @@ test('leaves keys alone that a field in a row needs', async () => {
   await user.keyboard('{ArrowDown}')
   expect(document.activeElement).toBe(screen.getByLabelText('a'))
 })
+
+test('passes over the rows it is told to skip', async () => {
+  const user = userEvent.setup()
+  render(
+    <VirtualList
+      label="Songs"
+      items={['# A', 'a1', '# B', 'b1']}
+      rowHeight={40}
+      rowKey={(item) => item}
+      skip={(item) => item.startsWith('#')}
+      renderRow={(item) => <span>{item}</span>}
+    />,
+  )
+  await user.tab()
+  expect(document.activeElement).toHaveTextContent('a1')
+  await user.keyboard('{ArrowDown}')
+  expect(document.activeElement).toHaveTextContent('b1')
+  await user.keyboard('{ArrowUp}{ArrowUp}')
+  expect(document.activeElement).toHaveTextContent('a1')
+  await user.keyboard('{End}{Home}')
+  expect(document.activeElement).toHaveTextContent('a1')
+  expect(rows()[0]).not.toHaveAttribute('tabindex')
+})
+
+test('starts where it is told and reports scrolling', () => {
+  const onScroll = vi.fn()
+  render(
+    <VirtualList
+      label="Songs"
+      items={items}
+      rowHeight={40}
+      rowKey={(item) => item}
+      renderRow={(item) => <span>{item}</span>}
+      initialScrollTop={4000}
+      onScroll={onScroll}
+    />,
+  )
+  const list = screen.getByRole('list', { name: 'Songs' })
+  expect(list.scrollTop).toBe(4000)
+  expect(screen.getByText('Song 101')).toBeInTheDocument()
+  scroll(list, 8000)
+  expect(onScroll).toHaveBeenLastCalledWith(8000)
+})
