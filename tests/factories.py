@@ -19,8 +19,8 @@ def make_track(conn: sqlite3.Connection, **overrides: object) -> int:
     """
     number = next(_numbers)
     row: dict[str, object] = {
-        **asdict(FileTags(title=f"Track {number}")),
-        "path": f"track-{number}.flac",
+        **asdict(FileTags(title=f"Track {number:06}")),
+        "path": f"track-{number:06}.flac",
         "size": 1000,
         "mtime_ns": 1_000_000_000,
         "content_key": f"key-{number}",
