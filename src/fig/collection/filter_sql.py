@@ -18,7 +18,8 @@ from fig.text import fold
 # What a query using compile_filter() selects from. Its one "?" is the profile id.
 TRACKS_WITH_STATS = "FROM tracks t LEFT JOIN stats s ON s.track_id = t.id AND s.profile_id = ?"
 
-_TEXT = {
+# Each text field as a column of TRACKS_WITH_STATS. Smart playlists use them too.
+TEXT_COLUMNS = {
     "title": "t.title",
     "artist": "t.artist",
     "album": "t.album",
@@ -32,7 +33,7 @@ _TEXT = {
 
 # One call of fold for all of them. The separator keeps a word from matching across two.
 _BARE = "||char(31)||".join(
-    _TEXT[name] for name in ("title", "artist", "album", "albumartist", "composer", "genre")
+    TEXT_COLUMNS[name] for name in ("title", "artist", "album", "albumartist", "composer", "genre")
 )
 
 _NUMBERS = {
@@ -110,7 +111,7 @@ def _compile_term(term: Term) -> tuple[str, list[object], bool]:
     op, opposite = ("=", True) if term.op == "!=" else (term.op, False)
 
     if isinstance(term.value, str):
-        column = _BARE if term.column is None else _TEXT[term.column]
+        column = _BARE if term.column is None else TEXT_COLUMNS[term.column]
         folded = fold(term.value) or ""
         if op == "=":
             return f"(fold({column})=?)", [folded], opposite

@@ -16,6 +16,7 @@ from fig.jobs.queue import JobQueue
 from fig.jobs.worker import Worker
 from fig.providers.service import ProviderService
 from fig.security.middleware import install_security
+from fig.smart.defaults import ensure_all_defaults
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -26,6 +27,7 @@ def create_app(settings: Settings) -> FastAPI:
     """
     db = Database(settings.data_dir / "fig.db")
     migrate(db)
+    ensure_all_defaults(db)
     jobs = JobQueue(db)
     worker = Worker(jobs, settings)
 
