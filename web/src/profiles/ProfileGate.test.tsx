@@ -202,7 +202,7 @@ describe('a shared device', () => {
     vi.setSystemTime(START + 30 * 60_000)
     await open()
     expect(choices()).toEqual(['SSamLast used', 'AAlex'])
-    await press(/Sam/)
+    await press(/Sam.*Last used/)
     expect(question()).not.toBeInTheDocument()
     expect(profileId.value).toBe(sam.id)
   })

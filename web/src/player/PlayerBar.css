@@ -1,0 +1,132 @@
+/* The player bar, under the panes. */
+
+.fig-player {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: center;
+  padding: 8px 18px;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(var(--stripe), var(--chrome));
+}
+
+.fig-player:not(.fig-player-phone) {
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+.fig-player-keys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fig-player-keys > button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.fig-player-keys > .fig-player-play {
+  width: 58px;
+  height: 58px;
+  background: var(--fig);
+  color: var(--paper);
+}
+
+.fig-player-keys :focus-visible {
+  outline-offset: 2px;
+}
+
+.fig-player-keys .fig-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.fig-player-seek {
+  min-width: 0;
+}
+
+.fig-player-about {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fig-player-about > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fig-player-about > :last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.fig-player-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-player-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fig-player-mode {
+  color: var(--ink-soft);
+}
+
+.fig-player-mode.fig-player-on {
+  background: var(--bar);
+  color: var(--paper);
+}
+
+.fig-player-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fig-player-volume > input {
+  width: 90px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--bar);
+}
+
+/* The song and the buttons share the first line, and the moodbar has the second. */
+.fig-player-phone {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 6px 14px 4px;
+}
+
+.fig-player-phone .fig-player-keys {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  gap: 0;
+}
+
+.fig-player-phone .fig-player-keys > button {
+  width: 46px;
+  height: 46px;
+}
+
+.fig-player-phone .fig-player-about {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  height: 46px;
+  padding-right: 142px;
+}

@@ -17,10 +17,11 @@
 //   { type: 'markSaved', loadedFrom, trackIds } after Save and Save as, with the track IDs that were saved
 //   { type: 'restore', snapshot }               undo: bring back what Undo.undo() returned
 import type { Track } from '../api/types'
+import type { LoadedFrom } from '../player/commands'
 import { mergeShuffled, playsAfterWrap, shuffledOrder } from './order'
 
 export interface Row { key: string; trackId: number }
-export interface LoadedFrom { playlistId: number; name: string; revision: number }
+export type { LoadedFrom }
 export type Repeat = 'off' | 'track' | 'album' | 'playlist'
 export type Shuffle = 'off' | 'tracks' | 'albums'
 export type SortColumn =

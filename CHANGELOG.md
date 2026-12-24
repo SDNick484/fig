@@ -38,3 +38,4 @@ One line per change, added at the end of this file.
 - Missing covers are fetched in the background from the Cover Art Archive, once per album.
 - Streaming: original files with range requests, and AAC conversion with ffmpeg, one track at a time, in a cache with a size limit.
 - Library scanner: finds new, changed, moved, and missing files at startup, on an interval, and on request, without losing history when the share goes away.
+- The player: a bar with the moodbar, shuffle, repeat, and volume, the next song prepared ahead, lock screen controls, and a playlist and position that come back after a reload or a change of profile.

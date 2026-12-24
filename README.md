@@ -77,3 +77,4 @@ One line per feature, added at the end of this table.
 | Fetched covers | An album without a cover of its own gets one from the Cover Art Archive, unless providers are turned off |
 | Playback anywhere | A browser gets the original file when it can play it, and otherwise an AAC copy at 160 kbps. Away from home, large files are converted too, which saves data |
 | Library scan | Finds new, changed, and moved music at startup, every 30 minutes, and on request. A renamed folder keeps its history, and a share that goes away hides nothing |
+| Player bar | Previous, play, next, and the moodbar as the seek bar, with shuffle, repeat, volume, the lock screen controls, and your playlist and position back, paused, when you return |
