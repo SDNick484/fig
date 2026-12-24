@@ -287,6 +287,15 @@ describe('when a play started', () => {
     expect(events).toMatchObject([{ startedAt: 1_000_001 }])
   })
 
+  test('is no earlier than the paused tick, when a seek comes with the first tick that plays', () => {
+    time = 1_000_000_000
+    tracker.start(7, 300_000)
+    tracker.tick(0, false)
+    time += 200
+    play(120_000, 280_000)
+    expect(events).toMatchObject([{ kind: 'play', startedAt: 1_000_000 }])
+  })
+
   test('is not moved by a seek made while paused', () => {
     time = 1_000_000_000
     tracker.start(7, 60_000)

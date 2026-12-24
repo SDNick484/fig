@@ -102,8 +102,9 @@ export class ListenTracker {
     if (playing && listen.startedMs === null) {
       // The sound was at the last position heard before this tick, and moved from there.
       // Without an earlier tick, it is taken to have started at this one.
-      const from = last ? last.positionMs : positionMs
-      listen.startedMs = Math.max(0, at - Math.max(0, positionMs - from))
+      // No more than the time that passed, because a seek also moves the position.
+      const moved = last ? Math.min(positionMs - last.positionMs, at - last.at) : 0
+      listen.startedMs = Math.max(0, at - Math.max(0, moved))
     }
     listen.last = { positionMs, at, playing }
   }
