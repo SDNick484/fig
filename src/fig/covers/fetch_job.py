@@ -62,6 +62,11 @@ def found_nothing_lately(db: Database, key: str) -> bool:
     return ProviderCache(db).get(_NOTHING, key) is not None
 
 
+def all_found_nothing_lately(db: Database) -> set[str]:
+    """The keys of all such albums, for when many are asked about."""
+    return ProviderCache(db).not_found(_NOTHING)
+
+
 def run(ctx: JobContext, key: str) -> None:
     if not ctx.settings.providers_enabled:
         return

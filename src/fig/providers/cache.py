@@ -61,6 +61,16 @@ class ProviderCache:
         payload = None if row["payload"] is None else _decode(row["payload"])
         return None if payload is None else Found(payload)
 
+    def not_found(self, provider: str) -> set[str]:
+        """Every key for which "not found" is still remembered."""
+        with self._db.read() as conn:
+            rows = conn.execute(
+                "SELECT key FROM provider_cache WHERE provider = ? AND NOT found"
+                " AND (expires_at IS NULL OR expires_at > ?)",
+                (provider, self._now()),
+            )
+            return {row["key"] for row in rows}
+
     def put(self, provider: str, key: str, result: Found[object] | NotFound) -> None:
         found = isinstance(result, Found)
         payload = _encode(result.value) if isinstance(result, Found) else None

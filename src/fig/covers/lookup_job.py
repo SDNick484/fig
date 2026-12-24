@@ -17,7 +17,12 @@ import time
 from dataclasses import dataclass
 
 from fig.covers.albums import cover_albums
-from fig.covers.fetch_job import album_key, fetch_cover, found_nothing_lately
+from fig.covers.fetch_job import (
+    album_key,
+    all_found_nothing_lately,
+    fetch_cover,
+    found_nothing_lately,
+)
 from fig.db import Database
 from fig.jobs.queue import JobQueue
 from fig.jobs.worker import JobContext, RetryLater
@@ -77,7 +82,8 @@ def start_lookup(db: Database, jobs: JobQueue) -> None:
         # Also those that nobody has looked at yet. The job looks for a local cover first.
         if album.hash is None and album.album.strip() and album.album_artist.strip()
     ]
-    keys = [key for key in keys if not found_nothing_lately(db, key)]
+    searched = all_found_nothing_lately(db)
+    keys = [key for key in keys if key not in searched]
     with db.write() as conn:
         conn.execute("DELETE FROM cover_lookup")
         rows = conn.execute(
