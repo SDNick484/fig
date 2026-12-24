@@ -79,7 +79,7 @@ export function server(people: Profile[], handle: Handler = () => undefined, sug
 export function reset(): void {
   profileId.value = null
   loginNeeded.value = false
-  deviceSettings.value = { quality: 'auto', shared: false, lastPlayedAt: null }
+  deviceSettings.value = { quality: 'auto', shared: false, lastPlayedAt: null, theme: 'auto' }
   nowPlaying.value = null
   kindAsked.value = false
   lastChosenAt.value = null

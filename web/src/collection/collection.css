@@ -57,7 +57,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--paper);
-  box-shadow: 0 8px 26px rgb(27 40 64 / 32%);
+  box-shadow: 0 8px 26px var(--shadow);
   font-weight: normal;
 }
 
@@ -117,7 +117,7 @@
 .fig-collection-twist {
   width: 16px;
   height: 16px;
-  color: var(--bar);
+  color: var(--mark);
 }
 
 [aria-expanded='true'] > .fig-collection-twist {
@@ -159,7 +159,7 @@
   padding: 0 11px 4px;
   border-bottom: 1px solid var(--line);
   background: var(--paper);
-  color: var(--bar-deep);
+  color: var(--link);
   font-size: 12px;
   font-weight: bold;
 }

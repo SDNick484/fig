@@ -16,8 +16,14 @@ const QUALITIES: { quality: DeviceSettings['quality']; label: string }[] = [
   { quality: 'smaller', label: 'Smaller' },
 ]
 
+const THEMES: { theme: DeviceSettings['theme']; label: string }[] = [
+  { theme: 'auto', label: 'Automatic (follows this device)' },
+  { theme: 'light', label: 'Light' },
+  { theme: 'dark', label: 'Dark' },
+]
+
 function ThisDevice() {
-  const { quality, shared } = deviceSettings.value
+  const { quality, shared, theme } = deviceSettings.value
   return (
     <section class="fig-box" aria-labelledby="fig-settings-device">
       <h3 class="fig-box-head" id="fig-settings-device">
@@ -34,6 +40,22 @@ function ThisDevice() {
                 checked={quality === one.quality}
                 onChange={() =>
                   (deviceSettings.value = { ...deviceSettings.value, quality: one.quality })
+                }
+              />
+              {one.label}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset class="fig-settings-group">
+          <legend>Theme</legend>
+          {THEMES.map((one) => (
+            <label key={one.theme} class="fig-settings-choice">
+              <input
+                type="radio"
+                name="fig-settings-theme"
+                checked={theme === one.theme}
+                onChange={() =>
+                  (deviceSettings.value = { ...deviceSettings.value, theme: one.theme })
                 }
               />
               {one.label}

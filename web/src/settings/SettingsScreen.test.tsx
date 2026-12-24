@@ -78,6 +78,15 @@ test('streaming quality', async () => {
   expect(deviceSettings.value.quality).toBe('original')
 })
 
+test('theme', async () => {
+  await open()
+  expect(screen.getByRole('radio', { name: 'Automatic (follows this device)' })).toBeChecked()
+  fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+  expect(deviceSettings.value.theme).toBe('dark')
+  fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
+  expect(deviceSettings.value.theme).toBe('light')
+})
+
 test('whether the device is shared', async () => {
   await open()
   fireEvent.click(screen.getByRole('radio', { name: 'Shared: fig asks who is listening after a break' }))

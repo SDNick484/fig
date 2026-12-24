@@ -114,6 +114,15 @@ def test_serves_the_frontend(settings: Settings, web: Path, path: str) -> None:
     assert response.headers["cache-control"] == "no-cache"
 
 
+def test_the_theme_script_is_revalidated(settings: Settings, web: Path) -> None:
+    (web / "theme.js").write_text("//")
+    client = TestClient(create_app(replace(settings, web_dir=web)))
+    response = client.get("/theme.js")
+    assert response.text == "//"
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers["content-type"].startswith("text/javascript")
+
+
 def test_serves_built_files(settings: Settings, web: Path) -> None:
     client = TestClient(create_app(replace(settings, web_dir=web)))
     assert client.get("/assets/app.js").text == "console.log(1)"

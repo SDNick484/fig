@@ -156,5 +156,5 @@ export type Setup = ReturnType<typeof setup>
 export function resetPlayer(): void {
   profileId.value = null
   loginNeeded.value = false
-  deviceSettings.value = { quality: 'auto', shared: false, lastPlayedAt: null }
+  deviceSettings.value = { quality: 'auto', shared: false, lastPlayedAt: null, theme: 'auto' }
 }

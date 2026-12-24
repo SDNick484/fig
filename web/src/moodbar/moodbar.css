@@ -6,6 +6,8 @@
   width: 100px;
   height: 14px;
   border-radius: 2px;
+  outline: 1px solid var(--mood-edge);
+  outline-offset: -1px;
 }
 
 /* The whole box takes the finger. The bar inside it looks slimmer. */

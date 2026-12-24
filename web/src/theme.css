@@ -1,6 +1,7 @@
 /* The look of spec 4.4: blue context boxes with solid header bars, vertical tabs,
    and striped rows. Fig purple marks only what is playing and the play button.
-   tooling/theme.test.ts checks the contrast of every pair of colors in use. */
+   Every color is here. theme.js (in public/) sets data-theme="dark" on <html>, and
+   contrast.test.ts checks the pairs of colors in use in both themes. */
 
 :root {
   --ink: #1b2840;
@@ -19,7 +20,46 @@
   --focus: #a35200;
   --star-edge: #8a6200; /* gives stars 3 to 1 against light backgrounds */
 
+  --on-bar: #ffffff; /* text on bar, bar-deep, fig, and profile colors */
+  --on-warn: #1b2840;
+  --fig-text: #8a2a5b; /* fig as text */
+  --link: #2f5486; /* blue text and meter fills */
+  --mark: #4470a8; /* small blue shapes */
+  --mood-edge: transparent; /* a moodbar can be nearly black */
+  --shadow: rgb(27 40 64 / 32%);
+  --scrim: rgb(27 40 64 / 88%); /* behind an enlarged cover */
+
   --touch: 40px;
+}
+
+/* A dark blue ground, not black. Boxes stand out by their fill and a hairline edge. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ink: #e6ecf6;
+  --paper: #131b2a;
+  --stripe: #192336;
+  --context: #1d2940;
+  --bar: #34598c;
+  --fig: #a83a72;
+  --star: #f0b93a;
+
+  --ink-soft: #a5b3ca;
+  --bar-deep: #294871;
+  --chrome: #0d1420;
+  --line: #32425f;
+  --warn: #f2b632;
+  --focus: #ffb86b;
+  --star-edge: #f0b93a;
+
+  --on-bar: #ffffff;
+  --on-warn: #1b2840;
+  --fig-text: #f08fbd;
+  --link: #9cc0f0;
+  --mark: #9cc0f0;
+  --mood-edge: #52617a;
+  --shadow: rgb(0 0 0 / 50%);
+  --scrim: rgb(5 8 14 / 92%);
 }
 
 *,
@@ -72,7 +112,7 @@ input[type='radio'] {
 }
 
 a {
-  color: var(--bar-deep);
+  color: var(--link);
 }
 
 h1,
@@ -159,7 +199,7 @@ h3 {
 .fig-box-head {
   padding: 7px 11px;
   background: var(--bar);
-  color: var(--paper);
+  color: var(--on-bar);
   font-weight: bold;
 }
 
@@ -189,7 +229,7 @@ h3 {
 .fig-current,
 .fig-rows > .fig-current:nth-child(even) {
   background: var(--fig);
-  color: var(--paper);
+  color: var(--on-bar);
 }
 
 .fig-current .fig-row {
@@ -199,7 +239,7 @@ h3 {
 .fig-current :focus-visible,
 .fig-current:focus-visible,
 .fig-box-head :focus-visible {
-  outline-color: var(--paper);
+  outline-color: var(--on-bar);
 }
 
 .fig-dim {
@@ -209,7 +249,7 @@ h3 {
 
 .fig-current .fig-dim,
 .fig-current.fig-dim {
-  color: var(--paper);
+  color: var(--on-bar);
 }
 
 .fig-button,
@@ -380,7 +420,7 @@ h3 {
 
 .fig-nav > [role='tab'][aria-selected='true'] {
   box-shadow: inset 0 3px 0 var(--bar);
-  color: var(--bar-deep);
+  color: var(--link);
   font-weight: bold;
 }
 
@@ -392,6 +432,7 @@ h3 {
   gap: 4px 12px;
   padding: 4px 12px;
   background: var(--warn);
+  color: var(--on-warn);
 }
 
 .fig-banner > p {
@@ -424,7 +465,7 @@ h3 {
   border-radius: 8px;
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 8px 26px rgb(27 40 64 / 32%);
+  box-shadow: 0 8px 26px var(--shadow);
   font-weight: normal;
 }
 
@@ -507,15 +548,15 @@ h3 {
 }
 
 .fig-current .fig-stars {
-  color: var(--paper);
+  color: var(--on-bar);
 }
 
 .fig-current .fig-stars .fig-icon {
-  stroke: var(--paper);
+  stroke: var(--on-bar);
 }
 
 .fig-current .fig-stars .fig-star-fill .fig-icon {
-  fill: var(--paper);
+  fill: var(--on-bar);
 }
 
 .fig-virtual {
@@ -555,5 +596,5 @@ h3 {
   border-radius: 8px;
   background: var(--ink);
   color: var(--paper);
-  box-shadow: 0 8px 26px rgb(27 40 64 / 32%);
+  box-shadow: 0 8px 26px var(--shadow);
 }

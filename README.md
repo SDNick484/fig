@@ -89,3 +89,4 @@ One line per feature, added at the end of this table.
 | Playlist order | Move a saved or smart playlist up or down from its menu |
 | Remove a saved email | Settings can clear the address used for remote sign-in, from home |
 | Collection after a scan | The tree picks up new music on its own, with your open branches and place kept |
+| Dark theme | A dark blue ground for the night, which follows the device or is chosen for it in Settings |
