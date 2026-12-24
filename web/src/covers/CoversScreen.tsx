@@ -51,7 +51,10 @@ function LookupPanel({ onFound }: { onFound: () => void }) {
       const next = await api<Lookup>('/api/cover-lookup', { method })
       if (mine !== latest.current) return
       setLookup(next)
-      if (method === 'POST') found.current = 0
+      if (method === 'POST') {
+        found.current = 0
+        setWatched(true) // It may have ended by now, or had nothing to do.
+      }
       if (found.current !== undefined && next.found > found.current) {
         unannounced.current = true
         onFound()
@@ -133,7 +136,9 @@ function LookupPanel({ onFound }: { onFound: () => void }) {
         <>
           {watched && lookup && (
             <p role="status">
-              Looked at {lookup.done} of {lookup.total}, and found {lookup.found}.
+              {lookup.total > 0
+                ? `Looked at ${lookup.done} of ${lookup.total}, and found ${lookup.found}.`
+                : 'There is no album to look for right now. Those searched for lately are left out.'}
             </p>
           )}
           <button type="button" class="fig-button" disabled={busy} onClick={() => setAsking(true)}>

@@ -386,6 +386,13 @@ test('Look for missing covers asks first, shows progress, and can be stopped', a
   expect(coverVersion.value).toBeGreaterThan(0)
 })
 
+test('a lookup with nothing to look for says so', async () => {
+  await open()
+  await click('Look for missing covers')
+  await click('Start looking')
+  expect(screen.getByText(/There is no album to look for right now/)).toBeInTheDocument()
+})
+
 test('providers off: the lookup is refused with a sentence', async () => {
   await open((call) => (call.method === 'POST' ? fail(409) : undefined))
   await click('Look for missing covers')
