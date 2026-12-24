@@ -558,7 +558,7 @@ address for both needs local DNS and a certificate, which is left for later.
 - Provider tests use recorded responses.
 - A Playwright smoke test plays a fixture track in Chromium and WebKit. It does not
   replace the test on a real iPad.
-- CI fails if a tracked file matches the `PRIVACY_LIST` secret, or contains a
+- CI fails if a tracked file matches the `PRIVACY_DENYLIST` secret, or contains a
   private network address. It prints the file and line, never the match. It is
   skipped with a notice where secrets are not available.
 
@@ -573,7 +573,7 @@ Targets, for a library of 15,000 tracks on the real host:
 
 ## 12. Needs the owner
 
-- Create the GitHub repository and set the `PRIVACY_LIST` secret.
+- Create the GitHub repository and set the `PRIVACY_DENYLIST` secret.
 - Mount the library read-only into the container host.
 - Set up the tunnel hostname, the Access policy, a long session length, and the
   option to answer 401 for expired sessions.

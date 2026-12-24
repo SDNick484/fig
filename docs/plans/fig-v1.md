@@ -91,7 +91,7 @@ Conditions the spec implies that are most likely to bite someone. Each has a tes
 
 ### Task 1: Scaffold
 
-Tier: standard. Builds on: none. Runs after: none. Needs the owner: before starting, create the repository. At the end, set the `PRIVACY_LIST` secret.
+Tier: standard. Builds on: none. Runs after: none. Needs the owner: before starting, create the repository. At the end, set the `PRIVACY_DENYLIST` secret.
 
 **Creates:** `CLAUDE.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `Makefile`, `pyproject.toml`, `requirements.lock`, `.gitignore`, `.github/workflows/ci.yml`, `Dockerfile`, `scripts/make_fixtures.py`, `scripts/check_private.py`, `src/fig/{__init__,app,config,db}.py`, `src/fig/api/{registry,health}.py`, `src/fig/{jobs,providers}/registry.py`, `src/fig/migrations/`, `tests/{conftest,test_app,test_db,test_fixtures,test_check_private}.py`, `web/` (package files, Vite, eslint, vitest, `src/main.tsx`, `src/sidebar/registry.ts`, `src/context/registry.ts`, `src/api/types.ts`).
 
@@ -115,7 +115,7 @@ def migrate(db: Database) -> list[str]                       # names applied
 - [ ] Connections use WAL, foreign keys, and a 5 second busy timeout.
 - [ ] `GET /api/health` returns version, `database: "ok"`, and `library: "ok" | "unavailable"`. It returns 200 with an unreadable library, and 503 only if the database fails.
 - [ ] `make_fixtures.py` writes 1 to 4 second files into a given folder: MP3, FLAC, Ogg Vorbis, Opus, AAC, ALAC, WAV; one untagged; one MP3 with cover and `USLT`; a FLAC with MusicBrainz IDs; a three-track compilation with three artists; a track with `.lrc`; and one with `.mood`. A session fixture `library` provides the folder. Tests assert that `ffprobe` reads each one.
-- [ ] `check_private.py` reads tracked files and exits 1 on a `PRIVACY_LIST` word (whole word, any case) or an RFC 1918 address, printing `file:line` and never the match. Without the secret it checks addresses only and prints a notice. Test with a made-up list.
+- [ ] `check_private.py` reads tracked files and exits 1 on a `PRIVACY_DENYLIST` word (whole word, any case) or an RFC 1918 address, printing `file:line` and never the match. Without the secret it checks addresses only and prints a notice. Test with a made-up list.
 - [ ] CI runs `make check` on Python 3.12 and 3.14, builds the image, and starts it against an empty `/music` until health answers. The image is `python:3.12-alpine` with ffmpeg from apk, an unprivileged user, and the built frontend.
 - [ ] `CLAUDE.md` carries the global constraints and the "Every task" list above.
 

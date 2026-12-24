@@ -16,7 +16,7 @@ def address(*parts: int) -> str:
 
 
 def run(root: Path, words: str | None = None) -> subprocess.CompletedProcess[str]:
-    env = {"PATH": "/usr/bin:/bin"} | ({} if words is None else {"PRIVACY_LIST": words})
+    env = {"PATH": "/usr/bin:/bin"} | ({} if words is None else {"PRIVACY_DENYLIST": words})
     return subprocess.run(
         [sys.executable, str(SCRIPT), str(root)], capture_output=True, text=True, env=env
     )
@@ -44,6 +44,13 @@ def test_finds_a_word_in_any_case(tmp_path: Path, word: str) -> None:
 @pytest.mark.parametrize("text", ["zanzibarian", "preZanzibar", "Zanzibar2", "fig-example-com"])
 def test_only_whole_words(tmp_path: Path, text: str) -> None:
     assert run(repository(tmp_path, {"a.txt": text.encode()}), WORDS).returncode == 0
+
+
+def test_comment_lines_are_not_words(tmp_path: Path) -> None:
+    words = "# hosts, and other things\n  # Wombat\nquokka-host\n"
+    assert run(repository(tmp_path, {"a.txt": b"hosts, wombat"}), words).returncode == 0
+    (tmp_path / "a.txt").write_bytes(b"quokka-host")
+    assert run(tmp_path, words).returncode == 1
 
 
 def test_a_word_beside_an_underscore(tmp_path: Path) -> None:
@@ -91,7 +98,7 @@ def test_without_the_list(tmp_path: Path) -> None:
     for words in (None, "", " \n"):
         result = run(root, words)
         assert result.returncode == 0
-        assert "PRIVACY_LIST is not set" in result.stdout
+        assert "PRIVACY_DENYLIST is not set" in result.stdout
 
 
 def test_with_the_list_there_is_no_notice(tmp_path: Path) -> None:

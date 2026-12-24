@@ -38,7 +38,7 @@ jobs:
       - run: make -j check-py
         env:
           # Empty until the secret is set, and for pull requests from forks.
-          PRIVACY_LIST: ${{ secrets.PRIVACY_LIST }}
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
 
   web:
     name: Web

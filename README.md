@@ -33,7 +33,7 @@ make dev-web     # the Vite development server, which proxies /api to port 8080
 `requirements.lock` after a change to the dependencies in `pyproject.toml`.
 
 The private data check fails on a private network address in any tracked file.
-Set `PRIVACY_LIST` to a list of words (one per line, or separated by commas) to
+Set `PRIVACY_DENYLIST` to a list of words (one per line, or separated by commas) to
 check for those too.
 
 ## Settings

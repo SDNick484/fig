@@ -3,8 +3,9 @@
 
 Usage: check_private.py [repository]
 
-Words come from PRIVACY_LIST, separated by lines or commas, and match whole
-words in any case. A hit prints file:line and never what matched.
+Words come from PRIVACY_DENYLIST, separated by lines or commas, and match whole
+words in any case. A line that starts with # is a comment. A hit prints file:line
+and never what matched.
 """
 
 import ipaddress
@@ -24,7 +25,9 @@ ADDRESS = re.compile(r"(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9]|\.[0-9])
 
 
 def word_pattern(listed: str) -> re.Pattern[str] | None:
-    words = sorted({w.strip() for w in re.split(r"[,\r\n]+", listed)} - {""}, key=len, reverse=True)
+    lines = [line for line in listed.splitlines() if not line.lstrip().startswith("#")]
+    split = {word.strip() for line in lines for word in line.split(",")}
+    words = sorted(split - {""}, key=len, reverse=True)
     if not words:
         return None
     # Letters and digits continue a word; underscores and punctuation do not.
@@ -80,9 +83,9 @@ def check(root: Path, words: re.Pattern[str] | None) -> list[str]:
 
 def main(arguments: list[str]) -> int:
     root = Path(arguments[0]) if arguments else Path(__file__).resolve().parents[1]
-    words = word_pattern(os.environ.get("PRIVACY_LIST", ""))
+    words = word_pattern(os.environ.get("PRIVACY_DENYLIST", ""))
     if words is None:
-        print("notice: PRIVACY_LIST is not set, so only private addresses are checked")
+        print("notice: PRIVACY_DENYLIST is not set, so only private addresses are checked")
     try:
         hits = check(root, words)
     except (OSError, subprocess.CalledProcessError) as error:
