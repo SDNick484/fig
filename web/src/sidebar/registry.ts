@@ -6,3 +6,4 @@ const tabs: PaneTab[] = []
 export const sidebarTabs = (): PaneTab[] => inOrder(tabs)
 import { contextTab } from '../context/ContextPane'; tabs.push(contextTab)
 import { collectionTab } from '../collection/CollectionPane'; tabs.push(collectionTab)
+import { playlistsTab } from '../playlists/PlaylistsPane'; tabs.push(playlistsTab)

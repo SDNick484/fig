@@ -16,12 +16,15 @@ export const loginNeeded = signal(false)
 export class ApiError extends Error {
   readonly code: string
   readonly status: number
+  /** What the error body holds beside `error`, such as the `revision` of a 409. */
+  readonly details?: Record<string, unknown>
 
-  constructor(code: string, status: number, message: string) {
+  constructor(code: string, status: number, message: string, details?: Record<string, unknown>) {
     super(message)
     this.name = 'ApiError'
     this.code = code
     this.status = status
+    this.details = details
   }
 }
 
@@ -32,9 +35,12 @@ function needLogin(status: number): ApiError {
 
 async function serverError(response: Response): Promise<ApiError> {
   try {
-    const { error } = (await response.json()) as { error: { code: string; message: string } }
+    const { error, ...rest } = (await response.json()) as {
+      error: { code: string; message: string }
+    } & Record<string, unknown>
     if (typeof error.code === 'string') {
-      return new ApiError(error.code, response.status, error.message)
+      const details = Object.keys(rest).length > 0 ? rest : undefined
+      return new ApiError(error.code, response.status, error.message, details)
     }
   } catch {
     // Not the server's error body.

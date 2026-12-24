@@ -18,6 +18,8 @@ export interface PlayerCommands {
   replace(ids: number[], from?: LoadedFrom): void
   seek(ms: number): void
   togglePlay(): void
+  /** Takes back the last replace or removal. Missing until the player can. */
+  undo?(): void
 }
 
 const nothing = () => {}

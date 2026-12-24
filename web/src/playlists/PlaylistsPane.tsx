@@ -1,0 +1,315 @@
+import { signal } from '@preact/signals'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { api, ApiError, profileId } from '../api/client'
+import type { PaneTab } from '../paneTab'
+import { commands } from '../player/commands'
+import { Menu, type MenuItem } from '../ui/Menu'
+import { showToast } from '../ui/Toast'
+import { closeEditor, editor, openEditor, SmartEditor } from './SmartEditor'
+import './playlists.css'
+
+interface Summary {
+  id: number
+  name: string
+  kind: 'static' | 'smart'
+  revision: number
+  trackCount: number
+}
+
+const list = signal<{
+  profile: number | null
+  playlists: Summary[] | null
+  error: string | null
+  loading: boolean
+}>({ profile: null, playlists: null, error: null, loading: false })
+let reloads = 0
+
+/** Asks for the list again, for instance after Save and Save as. It never rejects. */
+export async function reloadPlaylists(): Promise<void> {
+  const mine = ++reloads
+  const profile = profileId.peek()
+  const before = list.peek().profile === profile ? list.peek().playlists : null
+  list.value = { profile, playlists: before, error: null, loading: false }
+  const slow = setTimeout(() => {
+    if (mine === reloads) list.value = { ...list.peek(), loading: true }
+  }, 200)
+  try {
+    const { playlists } = await api<{ playlists: Summary[] }>('/api/playlists')
+    if (mine === reloads) list.value = { profile, playlists, error: null, loading: false }
+  } catch (error) {
+    const { message } = error as ApiError
+    if (mine === reloads) list.value = { profile, playlists: before, error: message, loading: false }
+  } finally {
+    clearTimeout(slow)
+  }
+}
+
+/** Shows a change at once, ahead of the list that the server sends next. */
+function changeList(to: (playlists: Summary[]) => Summary[]): void {
+  const { playlists } = list.peek()
+  if (playlists) list.value = { ...list.peek(), playlists: to(playlists) }
+}
+
+type Use = 'open' | 'append' | 'queue'
+const DONE = { open: 'Opened', append: 'Appended', queue: 'Queued' }
+let opened = 0
+
+/** Gives a playlist's tracks to the player. Of several opened, the last one wins. */
+async function give(item: Summary, how: Use): Promise<void> {
+  const mine = how === 'open' ? ++opened : opened
+  const profile = profileId.peek()
+  const stale = () => profile !== profileId.peek() || (how === 'open' && mine !== opened)
+  try {
+    const smart = item.kind === 'smart'
+    const got = await api<{ trackIds: number[]; name: string; revision: number }>(
+      smart ? `/api/smart/${item.id}/tracks` : `/api/playlists/${item.id}`,
+    )
+    if (stale()) return
+    const ids = got.trackIds
+    if (ids.length === 0 && (smart || how !== 'open')) {
+      showToast(smart ? `No tracks match ${item.name}` : `${item.name} is empty`)
+      return
+    }
+    if (how === 'append') commands.current.append(ids)
+    else if (how === 'queue') commands.current.queue(ids)
+    else if (smart) commands.current.replace(ids)
+    else {
+      const from = { playlistId: item.id, name: got.name, revision: got.revision }
+      commands.current.replace(ids, from)
+    }
+    const undo = how === 'open' && typeof commands.current.undo === 'function'
+    showToast(
+      `${DONE[how]} ${item.name}`,
+      undo ? { label: 'Undo', run: () => commands.current.undo?.() } : undefined,
+    )
+  } catch (error) {
+    if (stale()) return
+    const verb = DONE[how].toLowerCase()
+    showToast(`${item.name} could not be ${verb}. ${(error as ApiError).message}`, {
+      label: 'Retry',
+      run: () => void give(item, how),
+    })
+  }
+}
+
+function Row({ item, onDeleted }: { item: Summary; onDeleted: () => void }) {
+  const [mode, setMode] = useState<'idle' | 'rename' | 'delete'>('idle')
+  const [name, setName] = useState(item.name)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const row = useRef<HTMLLIElement>(null)
+  const first = useRef<HTMLInputElement & HTMLButtonElement>(null)
+  const was = useRef(mode)
+
+  // Focus goes into the question, and back to the menu button after it.
+  useLayoutEffect(() => {
+    if (mode !== 'idle') first.current?.focus()
+    else if (was.current !== 'idle') {
+      row.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus()
+    }
+    was.current = mode
+  }, [mode])
+
+  const ask = (next: 'rename' | 'delete') => {
+    setName(item.name)
+    setError(null)
+    setMode(next)
+  }
+
+  const send = async (init: { method: string; body?: unknown }, done: () => void) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api(`/api/playlists/${item.id}`, init)
+      done()
+      void reloadPlaylists()
+    } catch (caught) {
+      setError((caught as ApiError).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const rename = (event: Event) => {
+    event.preventDefault()
+    const to = name.trim()
+    if (to === '') return
+    void send({ method: 'PATCH', body: { name: to } }, () => {
+      changeList((all) => all.map((p) => (p.id === item.id ? { ...p, name: to } : p)))
+      setMode('idle')
+    })
+  }
+
+  const remove = () =>
+    void send({ method: 'DELETE' }, () => {
+      onDeleted()
+      changeList((all) => all.filter((p) => p.id !== item.id))
+      showToast(`Deleted ${item.name}`)
+    })
+
+  const items: MenuItem[] = [
+    { label: 'Append', onSelect: () => void give(item, 'append') },
+    { label: 'Queue', onSelect: () => void give(item, 'queue') },
+    { label: 'Rename', onSelect: () => ask('rename') },
+    { label: 'Delete', onSelect: () => ask('delete') },
+  ]
+  if (item.kind === 'smart') {
+    items.push({
+      label: 'Edit rules',
+      // The menu has given the focus back to its button, which gets it again later.
+      onSelect: () => openEditor(item.id, document.activeElement as HTMLElement),
+    })
+  }
+
+  const problem = error && (
+    <p class="fig-playlists-problem" role="alert">
+      {error}
+    </p>
+  )
+  return (
+    <li
+      ref={row}
+      class="fig-row"
+      onKeyDown={(event) => {
+        if (mode !== 'idle' && event.key === 'Escape') setMode('idle')
+      }}
+    >
+      {mode === 'rename' ? (
+        <form class="fig-playlists-question" onSubmit={rename}>
+          <input
+            ref={first}
+            type="text"
+            maxLength={200}
+            aria-label={`New name for ${item.name}`}
+            value={name}
+            onInput={(event) => setName(event.currentTarget.value)}
+          />
+          <button type="submit" class="fig-button" disabled={busy}>
+            Save
+          </button>
+          <button type="button" class="fig-button" onClick={() => setMode('idle')}>
+            Cancel
+          </button>
+          {problem}
+        </form>
+      ) : mode === 'delete' ? (
+        <div class="fig-playlists-question">
+          <span>Delete {item.name}?</span>
+          <button type="button" class="fig-button" disabled={busy} onClick={remove}>
+            Delete
+          </button>
+          <button ref={first} type="button" class="fig-button" onClick={() => setMode('idle')}>
+            Cancel
+          </button>
+          {problem}
+        </div>
+      ) : (
+        <>
+          <button type="button" class="fig-playlists-open" onClick={() => void give(item, 'open')}>
+            <span>{item.name}</span>
+            {item.kind === 'static' && (
+              <>
+                {' '}
+                <span class="fig-playlists-count">
+                  {item.trackCount === 1 ? '1 track' : `${item.trackCount} tracks`}
+                </span>
+              </>
+            )}
+          </button>
+          <Menu label={`Actions for ${item.name}`} items={items} />
+        </>
+      )}
+    </li>
+  )
+}
+
+/** The saved and smart playlists, and the editor of the smart ones. */
+export function PlaylistsPane() {
+  const profile = profileId.value
+  const state = list.value
+  const mine = state.profile === profile
+  const playlists = mine ? state.playlists : null
+  const session = editor.value?.profile === profile ? editor.value : null
+  const editing = session !== null
+  const create = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLElement | null | undefined>(undefined)
+
+  useEffect(() => {
+    // What was being edited belongs to the profile before.
+    if (editor.peek() && editor.peek()!.profile !== profile) closeEditor()
+    void reloadPlaylists()
+  }, [profile])
+
+  useLayoutEffect(() => {
+    if (editing) opener.current = editor.peek()?.opener
+    else if (opener.current !== undefined) {
+      const back = opener.current?.isConnected ? opener.current : create.current
+      back?.focus()
+      opener.current = undefined
+    }
+  }, [editing])
+
+  const rows = (kind: Summary['kind']) => (
+    <ul class="fig-rows fig-playlists-list">
+      {playlists!
+        .filter((item) => item.kind === kind)
+        .map((item) => (
+          <Row key={item.id} item={item} onDeleted={() => create.current?.focus()} />
+        ))}
+    </ul>
+  )
+  const none = (kind: Summary['kind']) => !playlists!.some((item) => item.kind === kind)
+
+  return (
+    <div class="fig-pane fig-playlists-pane">
+      <div class="fig-scroll" data-testid="playlists-list" inert={editing}>
+        {mine && state.error !== null && (
+          <div class="fig-empty">
+            <p role="alert">The playlists could not be loaded. {state.error}</p>
+            <button type="button" class="fig-button" onClick={() => void reloadPlaylists()}>
+              Retry
+            </button>
+          </div>
+        )}
+        {mine && state.loading && !playlists && <p class="fig-empty">Loading…</p>}
+        <section aria-labelledby="fig-playlists-smart">
+          <div class="fig-pane-header">
+            <h2 id="fig-playlists-smart">Smart playlists</h2>
+            <button
+              ref={create}
+              type="button"
+              class="fig-button"
+              onClick={(event) => openEditor(null, event.currentTarget)}
+            >
+              New smart playlist
+            </button>
+          </div>
+          {playlists && (none('smart') ? <p class="fig-empty">No smart playlists yet.</p> : rows('smart'))}
+        </section>
+        <section aria-labelledby="fig-playlists-saved">
+          <div class="fig-pane-header">
+            <h2 id="fig-playlists-saved">Saved playlists</h2>
+          </div>
+          {playlists &&
+            (none('static') ? (
+              <p class="fig-empty">
+                No saved playlists yet. Save as, in the playlist, makes one.
+              </p>
+            ) : (
+              rows('static')
+            ))}
+        </section>
+      </div>
+      {session && (
+        <SmartEditor key={session.key} session={session} onSaved={() => void reloadPlaylists()} />
+      )}
+    </div>
+  )
+}
+
+export const playlistsTab: PaneTab = {
+  id: 'playlists',
+  label: 'Playlists',
+  order: 30,
+  component: PlaylistsPane,
+}
