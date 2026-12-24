@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from pydantic import StrictInt
+from pydantic import Field, StrictInt
 
 from fig import playlists
 from fig.api.deps import get_db, require_profile
@@ -17,10 +17,12 @@ from fig.api.playlists import Created, Name, Saved
 from fig.db import Database
 from fig.errors import ApiError
 from fig.smart.rules import RuleError, parse_rules
-from fig.smart.sql import matching_ids
+from fig.smart.sql import matching_ids, next_ids
 from fig.tracks import track_models
 
 PREVIEWED = 10
+MOST_PICKS = 50
+MOST_RECENT = 1000  # KEEP_RECENT in the browser
 
 
 class RuleRoute(APIRoute):
@@ -65,6 +67,12 @@ class Smart(ApiModel):
 
 class TrackList(ApiModel):
     track_ids: list[int]
+
+
+class Wanted(ApiModel):
+    count: Annotated[StrictInt, Field(ge=1, le=MOST_PICKS)]
+    upcoming: list[StrictInt]  # the song playing and those after it
+    recent: Annotated[list[StrictInt], Field(max_length=MOST_RECENT)]  # oldest first
 
 
 class Query(ApiModel):
@@ -140,3 +148,19 @@ def smart_tracks(playlist_id: int, profile_id: ProfileId, db: Db) -> TrackList:
         row = _find(conn, profile_id, playlist_id)
         rules = parse_rules(json.loads(row["rules"]))
         return TrackList(track_ids=matching_ids(conn, rules, profile_id))
+
+
+@router.post("/api/smart/{playlist_id}/next")
+def next_tracks(playlist_id: int, wanted: Wanted, profile_id: ProfileId, db: Db) -> TrackList:
+    """More songs for a smart playlist that is played endlessly."""
+    with db.read() as conn:
+        row = _find(conn, profile_id, playlist_id)
+        picks = next_ids(
+            conn,
+            parse_rules(json.loads(row["rules"])),
+            profile_id,
+            count=wanted.count,
+            upcoming=wanted.upcoming,
+            recent=wanted.recent,
+        )
+    return TrackList(track_ids=picks)
