@@ -6,6 +6,8 @@ from fig.registry import resolve
 ROUTERS: list[str] = [
     "fig.api.health:router",
     "fig.api.tracks:router",
+    "fig.api.playlists:router",
+    "fig.api.device:router",
 ]
 
 
