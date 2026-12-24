@@ -1,0 +1,63 @@
+# fig
+
+A self-hosted web music player with the Amarok 1.4 way of listening, for iPads,
+phones, and desktop browsers. You point it at a folder of music, which it only
+reads, and listen in a browser.
+
+fig is inspired by Amarok 1.4. It is not affiliated with Amarok or KDE, and it
+uses none of their artwork, icons, or logos.
+
+**Status: in development.** There is nothing to use yet. The design is in
+[docs/spec.md](docs/spec.md), and the plan is in
+[docs/plans/fig-v1.md](docs/plans/fig-v1.md).
+
+> **Never expose fig to the internet by port forwarding.** It trusts the local
+> network and has no login of its own. For access away from home, put it behind
+> Cloudflare Tunnel with Access, or use a private network such as Tailscale.
+
+## Development
+
+You need Python 3.12 or later, Node 24 (or 22.22 and later), GNU make, and
+ffmpeg. [uv](https://docs.astral.sh/uv/) is used when it is installed.
+
+```sh
+make setup       # .venv with the Python packages, and npm ci in web/
+make -j check    # the whole gate
+make check-py    # ruff, mypy, pytest, and the private data check
+make check-web   # eslint, tsc, vitest, and the production build
+make run         # the server on port 8080, reading ./music and writing ./data
+make dev-web     # the Vite development server, which proxies /api to port 8080
+```
+
+`make format` rewrites the Python files, and `make lock` updates
+`requirements.lock` after a change to the dependencies in `pyproject.toml`.
+
+The private data check fails on a private network address in any tracked file.
+Set `PRIVACY_DENYLIST` to a list of words (one per line, or separated by commas) to
+check for those too.
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FIG_MUSIC_DIR` | `/music` | The library. Never written to |
+| `FIG_DATA_DIR` | `/data` | Database and caches |
+| `FIG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names the server answers to |
+| `FIG_SCAN_INTERVAL_MINUTES` | `30` | Time between library scans |
+| `FIG_TRANSCODE_CACHE_MB` | `1024` | Size limit of the transcode cache |
+| `FIG_PROVIDERS_ENABLED` | `true` | Lyrics, wiki, and cover lookups |
+| `FIG_WIKI_LANGUAGE` | `en` | Wikipedia language |
+| `FIG_ACCESS_TEAM_DOMAIN` | unset | Cloudflare Access team domain |
+| `FIG_ACCESS_AUDIENCE` | unset | Cloudflare Access audience tag |
+| `FIG_WEB_DIR` | `web/dist` in a checkout | The built frontend |
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## Features
+
+One line per feature, added at the end of this table.
+
+| Feature | Description |
+|---|---|

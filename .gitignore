@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Frontend
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Build output
+/build/
+/dist/
+
+# Local data and settings
+/data
+/music
+*.env
+.env
+.env.*
+!*.env.example
+
+# Agent working folders
+.superpowers/
+.worktrees/
+.queue/

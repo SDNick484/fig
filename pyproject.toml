@@ -1,0 +1,66 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fig"
+dynamic = ["version"]
+description = "A self-hosted web music player with the Amarok 1.4 way of listening"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Nick Andrade" }]
+# Runtime versions are pinned exactly in requirements.lock. Run `make lock` after a change.
+dependencies = [
+    "fastapi",
+    "httpx",
+    "mutagen",
+    "numpy",
+    "pillow",
+    "pyjwt[crypto]",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+dev = [
+    # Starlette's TestClient needs it. The app itself uses httpx.
+    "httpx2==2.18.2",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "pytest-xdist==3.9.0",
+    "ruff==0.17.8",
+]
+
+[tool.hatch.version]
+path = "src/fig/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fig"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers --strict-config --import-mode=importlib"
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["fig", "scripts", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, and run ffmpeg and git from PATH with arguments they build themselves.
+"tests/**" = ["S101", "S104", "S105", "S106", "S108", "S311", "S603", "S607"]
+"scripts/**" = ["S603", "S607"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]

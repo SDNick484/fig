@@ -1,0 +1,11 @@
+# The image needs only what the Dockerfile copies.
+*
+!LICENSE
+!README.md
+!pyproject.toml
+!requirements.lock
+!src
+!web
+**/__pycache__
+web/node_modules
+web/dist
