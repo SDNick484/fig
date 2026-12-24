@@ -6,7 +6,7 @@ Run these in the `deploy` folder.
 
 | What | Why |
 |---|---|
-| `/data/fig.db` | Profiles, statistics, ratings, and playlists. You cannot make them again |
+| `/data/fig.db` | Profiles, statistics, ratings, playlists, and ListenBrainz accounts with their tokens. You cannot make them again |
 | `/data/chosen-covers/` | The covers that listeners chose or uploaded, as they were sent. `fig.db` says which album each belongs to, so keep the two together |
 | `fig.env` | Your settings |
 
@@ -55,8 +55,10 @@ docker compose exec -T fig sh -c 'mkdir -p /data/chosen-covers && tar -cf - -C /
 ls -l "$covers"
 ```
 
-The database holds listening history and the email addresses of profiles. Keep both
-files on another machine, somewhere private.
+The database holds listening history, the email addresses of profiles, and the
+[ListenBrainz](listenbrainz.md) token of each listener who connected an account, as plain
+text. Whoever has a token can add listens to that account. Keep both files on another
+machine, somewhere private.
 
 ## Restore
 

@@ -50,7 +50,7 @@ check for those too.
 | `FIG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names and addresses the server answers to, separated by commas. Include the tunnel host name |
 | `FIG_SCAN_INTERVAL_MINUTES` | `30` | Time between library scans |
 | `FIG_TRANSCODE_CACHE_MB` | `1024` | Size limit of the transcode cache |
-| `FIG_PROVIDERS_ENABLED` | `true` | Lyrics, wiki, and cover lookups |
+| `FIG_PROVIDERS_ENABLED` | `true` | Lyrics, wiki, and cover lookups, and sending plays to ListenBrainz |
 | `FIG_WIKI_LANGUAGE` | `en` | Wikipedia language |
 | `FIG_ACCESS_TEAM_DOMAIN` | unset | Cloudflare Access team domain, as a plain host name such as `<team>.cloudflareaccess.com`. Set it together with the audience |
 | `FIG_ACCESS_AUDIENCE` | unset | Audience (AUD) tag of the Cloudflare Access application. Without both, requests from a tunnel are refused |

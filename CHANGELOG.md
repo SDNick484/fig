@@ -60,3 +60,4 @@ One line per change, added at the end of this file.
 - Dark theme: Settings, This device, has Automatic (the default), Light, and Dark, and meter fills are a little darker in light, so that they can be told from their track.
 - Play endlessly, in the menu of a smart playlist: the list is topped up as it plays, with Refill, Stop adding, and Go back to the playlist it replaced.
 - Covers screen, from Settings and from Change cover: find albums without a cover, pick one found online or upload an image, go back to automatic, and look for all missing covers.
+- ListenBrainz: the server sends the plays of a listener who connected an account, from then on, and earlier ones only when asked (`/api/listenbrainz`). The settings box follows.
