@@ -68,3 +68,4 @@ One line per feature, added at the end of this table.
 | Lyrics and Wiki | Synced lyrics that follow the song and seek on a tap, and Wikipedia on the artist, album, and song |
 | Profiles | Each person has a name, a color, and settings. A profile can be matched to a Cloudflare Access email, which suggests it away from home |
 | Playback lab | A page at `/lab/playback` that tests what a device does with audio while locked. See [docs/playback-lab.md](docs/playback-lab.md) |
+| Collection | Browse by up to three levels, filter with words and `column:value`, and add to the playlist with a plus button, a menu, a double-click, or a drag |
