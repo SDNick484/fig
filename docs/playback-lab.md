@@ -37,7 +37,7 @@ device. Stop the server when you are done.
    away" matters: a change that happens with the screen on tests nothing, and the
    result says so.
 5. After each case, tap what you heard. The page cannot hear.
-6. At the end, tap **Copy results** and paste them into issue #23. If nothing
+6. At the end, tap **Copy results** and paste them into issue #37. If nothing
    pastes, touch and hold the selected text in the box and choose Copy. If the
    issue refuses the text as too long, paste it in two comments.
 7. Do not reload the page while airplane mode is on. A page that was closed or
