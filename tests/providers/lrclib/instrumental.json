@@ -1,0 +1,13 @@
+{
+  "id": 624237,
+  "name": "Tidal Theme",
+  "trackName": "Tidal Theme",
+  "artistName": "Alex Band",
+  "albumName": "First Light",
+  "duration": 266.0,
+  "instrumental": true,
+  "hasWordSync": false,
+  "plainLyrics": null,
+  "syncedLyrics": null,
+  "lyricsfile": "version: '1.0'\nmetadata:\n  instrumental: true\n"
+}
