@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Path, Request, Response
 
 from fig.api.deps import get_db
+from fig.covers.fetch_job import want_cover
 from fig.covers.local import cover_for
 from fig.covers.store import SIZES, CoverStore
 from fig.db import Database
@@ -39,6 +40,8 @@ def cover(
     store = CoverStore(settings.data_dir / "covers", settings.music_dir)
     with closing(db.connect()) as conn:
         found = cover_for(conn, store, track_id)
+        if found is None and settings.providers_enabled:
+            want_cover(request.app.state.jobs, db, conn, track_id)  # the worker fetches it
     if found is None:
         return error_response(404, "no_cover", "No cover", {"Cache-Control": "no-store"})
     etag = f'"{found}-{pixels}"'

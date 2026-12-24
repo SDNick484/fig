@@ -35,3 +35,4 @@ One line per change, added at the end of this file.
 - Wiki: a Wikipedia summary of the artist, album, or title at `/api/wiki/{trackId}`, shown only when it is clearly the right article.
 - Playlists tab: saved and smart playlists to open, append, queue, rename, and delete, and a smart playlist editor with a live preview.
 - LRCLIB lyrics: an exact match, then a strict search, for songs without lyrics of their own.
+- Missing covers are fetched in the background from the Cover Art Archive, once per album.

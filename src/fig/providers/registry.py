@@ -5,6 +5,7 @@ PROVIDERS: list[str] = [
     # "fig.providers.example:PROVIDER",
     "fig.providers.wikipedia:PROVIDER",
     "fig.providers.lrclib:PROVIDER",
+    "fig.providers.cover_art_archive:PROVIDER",
 ]
 
 
