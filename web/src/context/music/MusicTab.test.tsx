@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { profileId } from '../../api/client'
+import { libraryChanged } from '../../collection/store'
 import { commands, nowPlaying, type PlayerCommands } from '../../player/commands'
 import { contextTabs } from '../registry'
 import { MusicTab } from './MusicTab'
@@ -265,6 +266,17 @@ test('home appears when nothing is playing', async () => {
   expect(within(await box('Newest albums')).getByText('Record 30')).toBeInTheDocument()
   expect(within(await box('Favorite albums')).getByText(/Another Band/)).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Now playing' })).not.toBeInTheDocument()
+})
+
+test('home is fetched again when a scan has changed the library', async () => {
+  let newest = [] as ReturnType<typeof album>[]
+  mockFetch(routes({ '/api/context/home': () => json({ recent: [], newest, favorites: [] }) }))
+  render(<MusicTab />)
+  await screen.findByText(/Nothing to show yet/)
+  newest = [album(20, { album: 'Just Added' })]
+  void act(() => void libraryChanged.value++)
+  expect(await screen.findByText('Just Added')).toBeInTheDocument()
+  expect(screen.queryByText(/Nothing to show yet/)).not.toBeInTheDocument()
 })
 
 test('an empty home says why it is empty', async () => {

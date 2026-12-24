@@ -97,6 +97,9 @@ let debounce: ReturnType<typeof setTimeout> | undefined
 let slowTimer: ReturnType<typeof setTimeout> | undefined
 let checkTimer: ReturnType<typeof setTimeout> | undefined
 
+/** Bumped when a scan has changed what the tree shows, for other panes that list music. */
+export const libraryChanged = signal(0)
+
 let watching = false
 /** The last answer about the library, or null when there was none. */
 let library: LibraryStatus | null = null
@@ -259,7 +262,10 @@ async function ask(): Promise<void> {
     if (ended && unfiltered) unfiltered = { ...unfiltered, stale: true }
     // While the first music is being found, an empty tree is looked at again.
     if (ended || (wasScanning && emptyTree())) {
-      if ((await refresh()) && ended) seen = finished
+      if (await refresh()) {
+        if (ended) seen = finished
+        if (ended || !emptyTree()) libraryChanged.value++
+      }
     }
   }
   if (mine === epoch && emptyTree()) status.value = reason()
