@@ -9,3 +9,4 @@ One line per change, added at the end of this file.
 - Saved playlists API, and a server copy of each device's working state.
 - Play and skip recording, scores, ratings, and the Music context API.
 - Filter language: the collection filter grammar, compiled to parameterized SQL, ignoring case and accents.
+- Listen tracking, the play event outbox, and device state sync in the web client.
