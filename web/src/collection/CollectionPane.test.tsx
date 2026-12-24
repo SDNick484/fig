@@ -81,6 +81,7 @@ beforeEach(() => {
     replace: vi.fn(),
     seek: vi.fn(),
     togglePlay: vi.fn(),
+    undo: vi.fn(),
   }
   commands.current = player
   vi.stubGlobal('fetch', async (input: string) => {
