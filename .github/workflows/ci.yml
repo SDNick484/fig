@@ -61,6 +61,44 @@ jobs:
       - run: make setup-web
       - run: make -j check-web
 
+  smoke:
+    name: Browser smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            pyproject.toml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: make -j setup
+      - run: make setup-smoke SMOKE_DEPS=--with-deps
+      - run: make smoke
+      - name: Keep the traces of what failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-traces
+          path: build/smoke
+          if-no-files-found: ignore
+          retention-days: 7
+
   image:
     name: Image
     runs-on: ubuntu-latest

@@ -50,3 +50,4 @@ One line per change, added at the end of this file.
 - Streaming: original files with range requests, and AAC conversion with ffmpeg, one track at a time, in a cache with a size limit.
 - Library scanner: finds new, changed, moved, and missing files at startup, on an interval, and on request, without losing history when the share goes away.
 - On a phone, messages appear above the player and the playlist's footer, and no longer cover their buttons.
+- Browser smoke test: `make smoke` and a CI job play generated songs in Chromium and WebKit, at iPad and phone sizes, against the real server.

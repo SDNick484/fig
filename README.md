@@ -29,6 +29,11 @@ make run         # the server on port 8080, reading ./music and writing ./data
 make dev-web     # the Vite development server, which proxies /api to port 8080
 ```
 
+`make smoke` tries the whole app in Chromium and WebKit, against a server of its own
+with generated songs. It is not part of the gate. `make setup-smoke` downloads the
+browsers first. Playwright builds WebKit for Debian and Ubuntu only, so elsewhere run
+`make smoke SMOKE_ARGS="--project='chromium*'"`, and CI does the rest.
+
 `make format` rewrites the Python files, and `make lock` updates
 `requirements.lock` after a change to the dependencies in `pyproject.toml`.
 
