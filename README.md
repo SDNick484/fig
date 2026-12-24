@@ -100,3 +100,4 @@ One line per feature, added at the end of this table.
 | Claude (MCP) | An optional second container lets Claude answer questions about your own library, plays, and playlists, signed in through Cloudflare Access. See [docs/mcp.md](docs/mcp.md) |
 | Rate in the playlist | Tap a star in a row's Rating column, or the stars in its three-dot menu, which is the way on a phone |
 | Gapless playback | On a computer, a song starts right where the one before it ends. A phone or tablet still has a short gap |
+| Install without Docker | On an Alpine host with ha-deploy, fig runs as an OpenRC service and updates itself after each green merge. See [docs/ha-deploy.md](docs/ha-deploy.md) |

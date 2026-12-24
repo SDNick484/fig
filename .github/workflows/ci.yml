@@ -120,6 +120,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # A real adopt, deploy, and rollback with ha-deploy, in Alpine of the deploy host's release. The
+  # host's registry names this job in checks=, so nothing is deployed until it passes.
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: shellcheck -s sh deploy/build.sh deploy/rehearse.sh
+      - run: shellcheck -s sh -e SC2034 deploy/fig.initd
+      - run: docker run --rm -v "$PWD:/src:ro" alpine:3.24 sh /src/deploy/rehearse.sh
+
   image:
     name: Image
     runs-on: ubuntu-latest
