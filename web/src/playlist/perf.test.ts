@@ -4,19 +4,27 @@ import { library, player, track } from './fixtures'
 import { emptyWorking } from './working'
 import type { Action, Working } from './working'
 
+interface CpuUsage { user: number; system: number } // in microseconds
+// Node's, declared here because the app's own code must not see Node's types.
+declare const process: { cpuUsage(since?: CpuUsage): CpuUsage }
+
 const ids = Array.from({ length: 10000 }, (_, i) => i)
 const info = library(
   ids.map((i) => track(i, { title: `Song ${(i * 7919) % 10007}`, album: `Album ${i % 800}`, trackNo: i % 14 })),
 )
 const { run } = player(info)
 
-/** The best of twenty, so that a busy machine does not fail the test. */
+/**
+ * In ms, the best of twenty. This is processor time, and not time on the clock, which also counts
+ * waiting for a turn: on an overloaded machine that was ten times as long as the work.
+ */
 function time(w: Working, action: Action): number {
   let best = Infinity
   for (let i = 0; i < 20; i++) {
-    const start = performance.now()
+    const start = process.cpuUsage()
     run(w, action)
-    best = Math.min(best, performance.now() - start)
+    const { user, system } = process.cpuUsage(start)
+    best = Math.min(best, (user + system) / 1000)
   }
   return best
 }
