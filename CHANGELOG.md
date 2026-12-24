@@ -75,3 +75,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Install guide: what to do when Docker in an LXC container cannot set memory limits.
 - Gapless playback on computers: the next song is opened in a second audio element and started by the clock. Phones and tablets keep one element until a test on a real one shows that two work while it is locked.
 - ha-deploy: a manifest, a build, and an OpenRC service to run fig without Docker, a CI rehearsal of a deploy and a rollback, and the running commit in `/api/health`. See [docs/ha-deploy.md](docs/ha-deploy.md).
+- Smart playlist editor: opening it no longer takes the focus from a field that is touched at once, which on a slow device could lose what was typed.

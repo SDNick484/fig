@@ -345,3 +345,17 @@ test('keeps what was typed when the layout changes, and drops it with the profil
   await act(() => void (profileId.value = 2))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
+
+test('a field that is touched as soon as the editor shows keeps the focus', async () => {
+  server()
+  render(<PlaylistsPane />)
+  const button = await screen.findByRole('button', { name: 'New smart playlist' })
+  // Without act(), which would run at once what a browser does only after it has painted.
+  button.click()
+  await Promise.resolve()
+  expect(panel()).toHaveFocus()
+  const name = screen.getByRole('textbox', { name: 'Name' })
+  name.focus()
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  expect(name).toHaveFocus()
+})
