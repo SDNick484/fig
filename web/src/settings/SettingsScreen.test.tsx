@@ -241,3 +241,22 @@ test('a status that does not arrive gives a sentence and a Retry button', async 
   await press('Retry')
   expect(screen.getByRole('region', { name: 'Library' })).toHaveTextContent('1,234 tracks')
 })
+
+test('a saved email can be removed, without knowing whether there is one', async () => {
+  const { calls } = await open()
+  await press('Remove saved email')
+  expect(patches(calls)[0]!.body).toEqual({ email: null })
+  expect(screen.getByText('No email is saved now.')).toBeInTheDocument()
+  type('Email for remote sign-in', 'alex@example.com')
+  expect(screen.queryByText('No email is saved now.')).not.toBeInTheDocument()
+  await press('Save email')
+  expect(screen.getByText('Email saved.')).toBeInTheDocument()
+})
+
+test('removing the email from away shows why the server refuses', async () => {
+  const message = 'The email can only be changed from home'
+  await open((call) => (call.method === 'PATCH' ? refusal(403, message) : undefined))
+  await press('Remove saved email')
+  expect(screen.getByRole('alert')).toHaveTextContent(message)
+  expect(screen.queryByText('No email is saved now.')).not.toBeInTheDocument()
+})

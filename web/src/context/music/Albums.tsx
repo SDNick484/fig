@@ -4,6 +4,7 @@ import type { AlbumRef, Track } from '../../api/types'
 import { noteStats, statsMark } from '../../stats/ratings'
 import { ChevronIcon } from '../../ui/icons'
 import { Actions } from './Actions'
+import { useTrackDrag } from './drag'
 import { TrackRow } from './Favorites'
 import { times } from './format'
 import { statsChanged } from './refresh'
@@ -42,6 +43,9 @@ function Tracks({ album }: { album: AlbumRef }) {
 function Album({ album, showArtist }: { album: AlbumRef; showArtist: boolean }) {
   const [open, setOpen] = useState(false)
   const [noCover, setNoCover] = useState(false)
+  const ids = async () => (await albumTracks(album.coverTrackId)).map((track) => track.id)
+  const drag = useTrackDrag(ids)
+  const toggle = () => setOpen(!open)
   const about = [
     showArtist ? album.albumArtist || 'Unknown' : null,
     album.year,
@@ -52,11 +56,19 @@ function Album({ album, showArtist }: { album: AlbumRef; showArtist: boolean }) 
   return (
     <li class="fig-music-album">
       <div class="fig-row">
-        <button
-          type="button"
-          class="fig-music-toggle"
+        {/* Not a <button>: Firefox does not drag one. */}
+        <div
+          class="fig-music-toggle fig-music-drag"
+          role="button"
+          tabIndex={0}
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={toggle}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return
+            event.preventDefault()
+            toggle()
+          }}
+          {...drag}
         >
           <ChevronIcon class="fig-music-chevron" />
           {noCover ? (
@@ -67,6 +79,7 @@ function Album({ album, showArtist }: { album: AlbumRef; showArtist: boolean }) 
               src={`/api/covers/${album.coverTrackId}?size=64`}
               alt=""
               loading="lazy"
+              draggable={false}
               onError={() => setNoCover(true)}
             />
           )}
@@ -76,11 +89,8 @@ function Album({ album, showArtist }: { album: AlbumRef; showArtist: boolean }) 
               {about}
             </span>
           </span>
-        </button>
-        <Actions
-          name={album.album}
-          ids={async () => (await albumTracks(album.coverTrackId)).map((track) => track.id)}
-        />
+        </div>
+        <Actions name={album.album} ids={ids} />
       </div>
       {open && <Tracks album={album} />}
     </li>

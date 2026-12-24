@@ -1,6 +1,7 @@
 import type { Track } from '../../api/types'
 import { statsOf } from '../../stats/ratings'
 import { Actions, run } from './Actions'
+import { useTrackDrag } from './drag'
 import { length } from './format'
 
 /** A score from 0 to 100, as a bar and a number. */
@@ -28,10 +29,11 @@ export interface TrackRowProps {
 export function TrackRow({ track, by, number, end }: TrackRowProps) {
   const name = track.title || 'Unknown'
   const { score } = statsOf(track)
+  const drag = useTrackDrag(() => [track.id])
   return (
     <li class="fig-row fig-music-row" onDblClick={() => void run('append', () => [track.id])}>
       {number !== undefined && <span class="fig-music-number">{number}</span>}
-      <span class="fig-music-name">
+      <span class="fig-music-name fig-music-drag" {...drag}>
         <span dir="auto">{name}</span>
         {by !== undefined && (
           <span class="fig-music-by" dir="auto">

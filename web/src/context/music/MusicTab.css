@@ -135,6 +135,20 @@
   padding: 3px 0;
 }
 
+/* As a row of the collection tree: dragging it must not select its text. */
+.fig-music-drag {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+span.fig-music-drag {
+  align-self: stretch;
+  justify-content: center;
+  cursor: default;
+}
+
 .fig-music-number {
   flex: none;
   min-width: 2ch;

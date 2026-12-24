@@ -3,6 +3,8 @@
 import { signal } from '@preact/signals'
 import { api, ApiError } from '../api/client'
 import type { Track } from '../api/types'
+import { visiblePane } from '../layout/panes'
+import { fetchStatus, type LibraryStatus } from '../settings/library'
 import { persistedSignal } from '../storage'
 
 export const GROUPS = {
@@ -45,6 +47,8 @@ export interface View {
   /** The nodes the filter opened by itself. Null when the user's own are in force. */
   auto: ReadonlySet<string> | null
   scrollTop: number
+  /** A scan finished while this tree was out of sight. */
+  stale?: boolean
 }
 
 export type Status = 'scanning' | 'unavailable' | 'empty'
@@ -52,6 +56,8 @@ export type Status = 'scanning' | 'unavailable' | 'empty'
 const FILTER_WAIT = 250
 const SLOW = 200
 const SCAN_POLL = 5000
+/** How often the status is asked about when no scan is being followed. */
+const CHECK = 60_000
 /** The filter opens the tree by itself up to this many albums. */
 const AUTO_ALBUMS = 20
 /** Levels below the albums are opened by the filter only while they stay this small. */
@@ -89,13 +95,28 @@ let unfiltered: View | null = null
 let pending: Query | null = null
 let debounce: ReturnType<typeof setTimeout> | undefined
 let slowTimer: ReturnType<typeof setTimeout> | undefined
-let pollTimer: ReturnType<typeof setTimeout> | undefined
+let checkTimer: ReturnType<typeof setTimeout> | undefined
+
+let watching = false
+/** The last answer about the library, or null when there was none. */
+let library: LibraryStatus | null = null
+let askedAt = -Infinity
+let asking: Promise<void> | null = null
+/** Answers to questions from before a reset are dropped. */
+let epoch = 0
+/** When the scan finished that the tree has in it. Undefined until the first answer. */
+let seen: number | null | undefined
 
 export function resetCollection(): void {
   latest++
   clearTimeout(debounce)
   clearTimeout(slowTimer)
-  clearTimeout(pollTimer)
+  clearTimeout(checkTimer)
+  epoch++
+  library = null
+  askedAt = -Infinity
+  asking = null
+  seen = undefined
   unfiltered = null
   pending = null
   filterText.value = ''
@@ -161,11 +182,16 @@ async function openByItself(query: Query, root: CollectionNode[], current: () =>
 }
 
 /** The levels of the nodes that are open already, so a new tree appears in one piece. */
-async function loadOpened(query: Query, root: CollectionNode[], current: () => boolean) {
+async function loadOpened(
+  query: Query,
+  root: CollectionNode[],
+  current: () => boolean,
+  open: ReadonlySet<string> = opened.value,
+) {
   const children = new Map<string, Entry>()
   let paths = root.map((node) => [node.key])
   while (paths.length > 0 && current()) {
-    const wanted = paths.filter((path) => opened.value.has(JSON.stringify(path)))
+    const wanted = paths.filter((path) => open.has(JSON.stringify(path)))
     const loaded = await Promise.all(wanted.map((path) => levelOrError(query, path)))
     paths = []
     loaded.forEach((entry, at) => {
@@ -183,29 +209,109 @@ function settle(): void {
   loading.value = false
 }
 
-async function watchStatus(token: number): Promise<void> {
-  let next: Status = 'empty'
+const emptyTree = () =>
+  view.value !== null && !view.value.query.filter && view.value.root.length === 0
+
+const reason = (): Status =>
+  library?.state === 'scanning' || library?.state === 'unavailable' ? library.state : 'empty'
+
+/** Loads the tree on screen again, with the same branches open, at the same place. */
+async function refresh(): Promise<boolean> {
+  const shown = view.value
+  if (!shown || pending) return false
+  const token = latest
+  const current = () => token === latest
   try {
-    const answer = await api<{ state?: string }>('/api/library/status')
-    if (answer.state === 'scanning' || answer.state === 'unavailable') next = answer.state
+    const top = await level(shown.query, [])
+    const root = top.state === 'nodes' ? top.nodes : []
+    const open = shown.auto ?? opened.value
+    const children = await loadOpened(shown.query, root, current, open)
+    const now = view.value
+    if (!current() || now?.id !== shown.id) return false
+    // Better the old tree than one with holes in it.
+    if ([...children.values()].some((entry) => entry.state === 'error')) return false
+    // The id stays, so the list on screen stays, with its place and its focus.
+    view.value = { ...now, root, children, stale: false }
+    if (root.length > 0) status.value = null
+    loadMissing()
+    return true
   } catch {
-    // Without a status, an empty collection is just empty.
+    return false // The tree stays as it was, and the next look tries again.
   }
-  if (token !== latest) return
-  const wasScanning = status.value === 'scanning'
-  status.value = next
-  if (next === 'scanning') pollTimer = setTimeout(() => void reload(), SCAN_POLL)
-  // The scan ended between the last tree and this answer.
-  else if (wasScanning && next === 'empty') void build(queryNow(), false)
 }
 
-async function build(query: Query, watch = true): Promise<void> {
+async function ask(): Promise<void> {
+  const mine = epoch
+  askedAt = Date.now()
+  const wasScanning = library?.state === 'scanning'
+  let answer: LibraryStatus | null = null
+  try {
+    answer = await fetchStatus()
+  } catch {
+    // Without a status, the tree stays, and an empty collection is just empty.
+  }
+  if (mine !== epoch) return
+  library = answer
+  if (answer) {
+    const finished = answer.lastScan?.finishedAt ?? null
+    if (seen === undefined) seen = finished
+    const ended = finished !== null && finished !== seen
+    if (ended && unfiltered) unfiltered = { ...unfiltered, stale: true }
+    // While the first music is being found, an empty tree is looked at again.
+    if (ended || (wasScanning && emptyTree())) {
+      if ((await refresh()) && ended) seen = finished
+    }
+  }
+  if (mine === epoch && emptyTree()) status.value = reason()
+}
+
+/** Asks the server about the library, once however many want to know. */
+function check(): Promise<void> {
+  if (!asking) {
+    const mine = epoch
+    asking = ask().finally(() => {
+      if (mine !== epoch) return
+      asking = null
+      schedule()
+    })
+  }
+  return asking
+}
+
+/** Sets the time of the next look: rarely, and never while the page is hidden. */
+function schedule(): void {
+  clearTimeout(checkTimer)
+  if (!watching || asking || document.visibilityState === 'hidden') return
+  const following = library?.state === 'scanning' && visiblePane.peek() === 'collection'
+  const wait = askedAt + (following ? SCAN_POLL : CHECK) - Date.now()
+  checkTimer = setTimeout(() => void check(), Math.max(0, wait))
+}
+
+/** Looks out for scans while the pane is there. Returns how to stop. */
+export function watchLibrary(): () => void {
+  watching = true
+  document.addEventListener('visibilitychange', schedule)
+  const unsubscribe = visiblePane.subscribe(() => schedule())
+  return () => {
+    watching = false
+    clearTimeout(checkTimer)
+    document.removeEventListener('visibilitychange', schedule)
+    unsubscribe()
+  }
+}
+
+/** Says why the collection is empty. */
+async function explain(token: number): Promise<void> {
+  if (asking || !(Date.now() - askedAt < SCAN_POLL)) await check()
+  if (token === latest) status.value = reason()
+}
+
+async function build(query: Query): Promise<void> {
   const token = ++latest
   const current = () => token === latest
   pending = query
   failure.value = null
   clearTimeout(slowTimer)
-  clearTimeout(pollTimer)
   slowTimer = setTimeout(() => (loading.value = true), SLOW)
   try {
     const top = await level(query, [])
@@ -219,9 +325,8 @@ async function build(query: Query, watch = true): Promise<void> {
     if (shown && !shown.query.filter && query.filter) unfiltered = shown
     if (!query.filter) unfiltered = null
     view.value = { id: ++ids, query, root, children, auto: auto?.open ?? null, scrollTop: 0 }
-    if (root.length === 0 && !query.filter) {
-      if (watch) void watchStatus(token)
-    } else status.value = null
+    if (root.length === 0 && !query.filter) void explain(token)
+    else status.value = null
   } catch (error) {
     if (!current()) return
     settle()
@@ -253,7 +358,8 @@ function apply(): void {
     failure.value = null
     view.value = unfiltered
     unfiltered = null
-    loadMissing()
+    if (!view.value.stale) loadMissing()
+    else void refresh().then((done) => done || loadMissing())
     return
   }
   void build(query)

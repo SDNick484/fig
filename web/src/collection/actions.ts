@@ -1,6 +1,7 @@
 // What can be done with a node or a track, and dragging it onto the playlist.
 import { ApiError } from '../api/client'
 import { commands } from '../player/commands'
+import type { Action } from '../ui/AddActions'
 import { showToast } from '../ui/Toast'
 import { trackIds, type View } from './store'
 
@@ -9,15 +10,6 @@ export const DRAG_TYPE = 'application/x-fig-tracks'
 
 /** A node, by its path, or one track. */
 export type Target = { path: readonly string[] } | { trackId: number }
-
-export type Action = 'append' | 'queue' | 'playNow' | 'replace'
-
-export const ACTIONS: readonly [Action, string][] = [
-  ['append', 'Append'],
-  ['queue', 'Queue'],
-  ['playNow', 'Play now'],
-  ['replace', 'Replace playlist'],
-]
 
 const tracks = (count: number) => (count === 1 ? '1 track' : `${count} tracks`)
 
@@ -48,12 +40,12 @@ export function run(view: View, target: Target, action: Action): void {
 }
 
 // A drag must have its data the moment it starts, so a node's ids are fetched on
-// the press. null while they are on the way. Kept for one tree, by its id, which
-// stays while levels are added to it.
-let pressed = { view: 0, ids: new Map<string, number[] | null>() }
+// the press. null while they are on the way. Kept for one tree, by its top level,
+// which stays while levels are added to it and is new after a scan.
+let pressed = { root: null as unknown, ids: new Map<string, number[] | null>() }
 
 export function prepareDrag(view: View, path: readonly string[]): void {
-  if (pressed.view !== view.id) pressed = { view: view.id, ids: new Map() }
+  if (pressed.root !== view.root) pressed = { root: view.root, ids: new Map() }
   const { ids: known } = pressed
   const key = JSON.stringify(path)
   if (known.has(key)) return
@@ -65,8 +57,13 @@ export function prepareDrag(view: View, path: readonly string[]): void {
 }
 
 export function startDrag(event: DragEvent, view: View, target: Target): void {
-  const known = pressed.view === view.id ? pressed.ids : undefined
+  const known = pressed.root === view.root ? pressed.ids : undefined
   const ids = 'trackId' in target ? [target.trackId] : known?.get(JSON.stringify(target.path))
+  dragTracks(event, ids)
+}
+
+/** Puts track ids on a drag that is starting. Without ids yet, there is no drag. */
+export function dragTracks(event: DragEvent, ids: readonly number[] | null | undefined): void {
   if (!ids || !event.dataTransfer) {
     event.preventDefault()
     showToast('Still getting the tracks. Drag again in a moment.')
