@@ -9,6 +9,7 @@ HANDLERS: dict[str, str] = {
     "moodbar": "fig.moodbar.job:run_moodbar",
     "moodbar_backfill": "fig.moodbar.job:run_backfill",
     "cover": "fig.covers.fetch_job:run",
+    "scan": "fig.library.scanner:run_scan",
 }
 
 
