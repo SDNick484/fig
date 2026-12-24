@@ -14,16 +14,18 @@
 //   { type: 'useStopAfter' }                    the marked row has ended: clear the mark if it is the current row
 //   { type: 'setRepeat', repeat }               off, track, album, or playlist
 //   { type: 'setShuffle', shuffle }             off, tracks, or albums
-//   { type: 'setCurrent', key, back? }          a row starts playing; back: true when it came from previous()
+//   { type: 'setCurrent', key, back?, keep? }   a row starts playing; back: true when it came from previous()
+//                                               keep: a row an endless list must not drop, because it plays soon
 //   { type: 'markSaved', loadedFrom, trackIds } after Save and Save as, with the track IDs that were saved
 //   { type: 'restore', snapshot }               undo: bring back what Undo.undo() returned
 //   { type: 'startDynamic', playlistId, name, trackIds }  replace the rows with an endless list, and keep them in `before`
 //   { type: 'topUp', trackIds }                 the endless list adds rows at the end
-//   { type: 'refill', trackIds }                the endless list has other rows in place of the upcoming ones
+//   { type: 'refill', trackIds, keep? }         the endless list has other rows in place of the upcoming ones, but for `keep`
 //   { type: 'stopDynamic' }                     keep the rows as a normal playlist
 //   { type: 'goBack' }                          bring back the playlist the endless list replaced
 //
 // While the list is endless (see dynamic.ts), sort leaves the played rows and the current one alone,
+// move and insert put nothing new above the current row, which itself stays where it is,
 // setShuffle and markSaved do nothing, and setRepeat takes only off and track.
 import type { Track } from '../api/types'
 import type { LoadedFrom } from '../player/commands'
@@ -73,12 +75,12 @@ export type Action =
   | { type: 'useStopAfter' }
   | { type: 'setRepeat'; repeat: Repeat }
   | { type: 'setShuffle'; shuffle: Shuffle }
-  | { type: 'setCurrent'; key: string | null; back?: boolean }
+  | { type: 'setCurrent'; key: string | null; back?: boolean; keep?: string }
   | { type: 'markSaved'; loadedFrom: LoadedFrom; trackIds: number[] }
   | { type: 'restore'; snapshot: Working }
   | { type: 'startDynamic'; playlistId: number; name: string; trackIds: number[] }
   | { type: 'topUp'; trackIds: number[] }
-  | { type: 'refill'; trackIds: number[] }
+  | { type: 'refill'; trackIds: number[]; keep?: string }
   | { type: 'stopDynamic' }
   | { type: 'goBack' }
 
@@ -135,7 +137,8 @@ function add(
   if (next) at = anchor === null ? 0 : w.rows.findIndex((row) => row.key === anchor) + 1
   else if (where.before !== null) {
     const found = w.rows.findIndex((row) => row.key === where.before)
-    if (found >= 0) at = found
+    // Above the current row of an endless list it would count as played.
+    if (found >= 0) at = w.dynamic === null ? found : Math.max(found, placeAt(w) + 1)
   }
   const rows = [...w.rows.slice(0, at), ...added, ...w.rows.slice(at)]
   return withRows(w, rows, () => {
@@ -188,18 +191,44 @@ function remove(w: Working, keys: string[]): Working {
   }
 }
 
-function move(w: Working, keys: string[], before: string | null): Working {
+function movedRows(rows: Row[], keys: string[], before: string | null): Row[] {
   const moving = new Set(keys)
   // If `before` is itself moving, aim at the first row after it that stays.
-  let target = before === null ? -1 : w.rows.findIndex((row) => row.key === before)
-  while (target >= 0 && target < w.rows.length && moving.has(w.rows[target]!.key)) target++
-  const beforeKey = target >= 0 ? w.rows[target]?.key : undefined
-  const moved = w.rows.filter((row) => moving.has(row.key))
-  const rest = w.rows.filter((row) => !moving.has(row.key))
+  let target = before === null ? -1 : rows.findIndex((row) => row.key === before)
+  while (target >= 0 && target < rows.length && moving.has(rows[target]!.key)) target++
+  const beforeKey = target >= 0 ? rows[target]?.key : undefined
+  const moved = rows.filter((row) => moving.has(row.key))
+  const rest = rows.filter((row) => !moving.has(row.key))
   const at = beforeKey === undefined ? rest.length : rest.findIndex((row) => row.key === beforeKey)
-  const rows = [...rest.slice(0, at), ...moved, ...rest.slice(at)]
+  return [...rest.slice(0, at), ...moved, ...rest.slice(at)]
+}
+
+function move(w: Working, keys: string[], before: string | null): Working {
+  if (w.dynamic !== null) return moveEndless(w, keys, before)
+  const rows = movedRows(w.rows, keys, before)
   if (rows.every((row, i) => row === w.rows[i])) return w
   return withRows(w, rows, () => w.order)
+}
+
+/**
+ * The row that started last divides the played rows from the upcoming ones, so it stays. An
+ * upcoming row goes no higher than right after it, or it would count as played, unheard. A played
+ * row that is moved below it is upcoming again.
+ */
+function moveEndless(w: Working, keys: string[], before: string | null): Working {
+  const at = placeAt(w)
+  const moving = new Set(keys)
+  const movingIn = (rows: Row[]) => keysOf(rows).filter((key) => moving.has(key))
+  const played = movingIn(w.rows.slice(0, Math.max(0, at)))
+  const upcoming = movingIn(w.rows.slice(at + 1))
+  const target = before === null ? -1 : w.rows.findIndex((row) => row.key === before)
+  const above = target >= 0 && target <= at
+  const rows = above
+    ? movedRows(movedRows(w.rows, upcoming, w.rows[at + 1]?.key ?? null), played, before)
+    : movedRows(w.rows, [...played, ...upcoming], before)
+  if (rows.every((row, i) => row === w.rows[i])) return w
+  const again = new Set(above ? [] : played)
+  return { ...w, rows, order: keysOf(rows), history: w.history.filter((key) => !again.has(key)) }
 }
 
 function sortValue(track: Track | undefined, by: SortColumn): string | number | null {
@@ -254,6 +283,7 @@ function setCurrent(
   w: Working,
   key: string | null,
   back: boolean,
+  keep: string | undefined,
   info: TrackLookup,
   random: () => number,
 ): Working {
@@ -275,7 +305,7 @@ function setCurrent(
     next.rows = rowsWhenStarted(w, key, info)
     next.order = keysOf(next.rows)
     next.place = key
-    return remove(next, tooOld(next, w.current))
+    return remove(next, tooOld(next, [w.current, keep]))
   }
   if (w.queue.includes(key)) return { ...next, queue: w.queue.filter((queued) => queued !== key) }
   if (playsAfterWrap(w, key, info)) next.order = shuffledOrder(w.rows, key, w.shuffle, info, random)
@@ -365,9 +395,9 @@ function topUp(w: Working, trackIds: number[], random: () => number): Working {
 }
 
 /** Without a pick to put in their place, the upcoming rows stay. */
-function refill(w: Working, trackIds: number[], random: () => number): Working {
+function refill(w: Working, trackIds: number[], keep: string | undefined, random: () => number): Working {
   if (w.dynamic === null) return w
-  const upcoming = keysOf(w.rows.slice(placeAt(w) + 1))
+  const upcoming = keysOf(w.rows.slice(placeAt(w) + 1)).filter((key) => key !== keep)
   const without = remove(w, upcoming)
   const filled = topUp(without, trackIds, random)
   return filled === without ? w : filled
@@ -424,7 +454,7 @@ export function apply(w: Working, a: Action, info: TrackLookup, random: () => nu
       return { ...w, shuffle: a.shuffle, order, place: w.current }
     }
     case 'setCurrent':
-      return setCurrent(w, a.key, a.back ?? false, info, random)
+      return setCurrent(w, a.key, a.back ?? false, a.keep, info, random)
     case 'markSaved':
       // Save as makes another playlist of the songs, and the endless list goes on.
       if (w.dynamic !== null) return w
@@ -436,7 +466,7 @@ export function apply(w: Working, a: Action, info: TrackLookup, random: () => nu
     case 'topUp':
       return topUp(w, a.trackIds, random)
     case 'refill':
-      return refill(w, a.trackIds, random)
+      return refill(w, a.trackIds, a.keep, random)
     case 'stopDynamic':
       return stopDynamic(w, info, random)
     case 'goBack':

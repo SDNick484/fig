@@ -57,14 +57,15 @@ export function rowsWhenStarted(w: Working, key: string, info: TrackLookup): Row
 
 /**
  * The played rows that leave, the oldest first. A queued one stays, because it is still to be
- * played, and so does `playing`: songs that fail can pass while it is still heard.
+ * played, and so do those in `keep`: the one still heard while songs that fail pass, and one
+ * chosen by hand that is on its way.
  */
-export function tooOld(w: Working, playing: string | null): string[] {
+export function tooOld(w: Working, keep: (string | null | undefined)[]): string[] {
   const played = w.rows.slice(0, Math.max(0, placeAt(w))).map((row) => row.key)
   if (played.length <= KEEP_PLAYED) return []
-  const queued = new Set(w.queue)
+  const staying = new Set([...w.queue, ...keep])
   return played
-    .filter((key) => !queued.has(key) && key !== playing)
+    .filter((key) => !staying.has(key))
     .slice(0, played.length - KEEP_PLAYED)
 }
 

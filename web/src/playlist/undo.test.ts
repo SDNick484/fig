@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { key, library, player, rowIds, track } from './fixtures'
 import { peekNext } from './order'
 import { Undo } from './undo'
+import { emptyWorking } from './working'
 import type { Action, Working } from './working'
 
 const source = { playlistId: 7, name: 'Road trip', revision: 1 }
@@ -18,6 +19,17 @@ function setup() {
 }
 
 describe('undo', () => {
+  test('says which step is the last one', () => {
+    const undo = new Undo()
+    expect(undo.last).toBeNull()
+    const [one, two] = [emptyWorking(), emptyWorking()]
+    undo.push(one)
+    undo.push(two)
+    expect(undo.last).toBe(two)
+    undo.undo()
+    expect(undo.last).toBe(one)
+  })
+
   test('keeps 20 steps', () => {
     const { undo, change, list } = setup()
     let w = list()

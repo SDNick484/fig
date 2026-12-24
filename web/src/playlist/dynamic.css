@@ -1,0 +1,53 @@
+/* The endless playlist. */
+
+.fig-dynamic-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--context);
+}
+
+.fig-dynamic-bar > p {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: pre;
+}
+
+/* A long name is cut off, and "endless" stays. */
+.fig-dynamic-bar > p > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fig-dynamic-bar > .fig-button {
+  flex: none;
+  padding: 0 10px;
+}
+
+.fig-dynamic-note {
+  flex: none;
+  margin: 0;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--context);
+}
+
+.fig-dynamic-played {
+  color: var(--ink-soft);
+}
+
+/* Pictures have no text color to dim. */
+.fig-dynamic-played canvas,
+.fig-dynamic-played .fig-stars {
+  opacity: 0.55;
+}
+
+.fig-dynamic-off {
+  cursor: default;
+  opacity: 0.45;
+}

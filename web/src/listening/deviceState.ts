@@ -13,12 +13,20 @@ export interface DeviceStateOptions<T> {
   validate(value: unknown): T | null
   /** The state when there is no usable copy. */
   empty(): T
+  /** A copy for the server with less in it, or null if there is nothing to leave out. */
+  smaller?(state: T): T | null
 }
 
 const PATH = '/api/device/state'
 const INTERVAL_MS = 10_000
 /** Browsers refuse keepalive bodies above this, counting all that are on their way. */
 const KEEPALIVE_BYTES = 64 * 1024
+/** The server refuses more (MOST_BYTES in src/fig/api/device.py). */
+const SERVER_BYTES = 1024 * 1024
+
+/** Whether the server takes it. A character is at most three bytes. */
+const fits = (body: string): boolean =>
+  body.length * 3 <= SERVER_BYTES || new TextEncoder().encode(body).length <= SERVER_BYTES
 
 /** What the server does not have yet, for one profile. */
 interface Pending {
@@ -66,10 +74,8 @@ export class DeviceState<T> {
 
   save(profileId: number, state: T): void {
     // The time says which of two copies is newer.
-    const envelope = JSON.stringify({
-      savedAt: Math.floor(this.options.now() / 1000),
-      data: state,
-    })
+    const savedAt = Math.floor(this.options.now() / 1000)
+    const envelope = JSON.stringify({ savedAt, data: state })
     this.memory.set(profileId, envelope)
     this.store(profileId, envelope)
 
@@ -81,6 +87,10 @@ export class DeviceState<T> {
       covered: null,
     }
     pending.body = `{"state":${envelope}}`
+    if (!fits(pending.body)) {
+      const smaller = this.options.smaller?.(state)
+      if (smaller) pending.body = JSON.stringify({ state: { savedAt, data: smaller } })
+    }
     this.pending.set(profileId, pending)
     if (this.closing) this.flush()
     else this.schedule(profileId, pending)

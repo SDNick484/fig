@@ -141,6 +141,7 @@ export function SaveControls({ onClear, narrow, children }: SaveControlsProps) {
     </button>
   )
   const nothing = working.rows.length === 0 && loadedFrom === null
+  const endless = working.dynamic !== null
 
   return (
     <>
@@ -150,9 +151,11 @@ export function SaveControls({ onClear, narrow, children }: SaveControlsProps) {
           {isChanged(working) && ' (changed)'}
         </h2>
         {children}
-        <button type="button" class="fig-button" disabled={busy || nothing} onClick={save}>
-          Save
-        </button>
+        {!endless && (
+          <button type="button" class="fig-button" disabled={busy || nothing} onClick={save}>
+            Save
+          </button>
+        )}
         <button
           type="button"
           class="fig-button"
@@ -161,7 +164,7 @@ export function SaveControls({ onClear, narrow, children }: SaveControlsProps) {
         >
           Save as
         </button>
-        <button type="button" class="fig-button" disabled={nothing} onClick={onClear}>
+        <button type="button" class="fig-button" disabled={nothing && !endless} onClick={onClear}>
           Clear
         </button>
       </header>

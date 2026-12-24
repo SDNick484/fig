@@ -17,6 +17,7 @@ import { apply, emptyWorking, type Action, type TrackLookup, type Working } from
 import { statsOf } from '../stats/ratings'
 import { showToast } from '../ui/Toast'
 import { commands, deviceSettings, nowPlaying } from './commands'
+import { createEndless } from './endless'
 import type { Engine, EngineState, Source } from './engine'
 import { prepare, type Prepared } from './prepare'
 import { parseSaved, type Saved } from './saved'
@@ -44,6 +45,13 @@ export interface Player {
   /** Changes the working playlist. Edits of its rows can be undone. */
   dispatch: (action: Action) => void
   undo: () => void
+  /** Says that the last edit was made, and offers to undo it until there is another one. */
+  offerUndo: (message: string) => void
+  /** Other songs in place of the upcoming ones of an endless list. */
+  refill: () => void
+  readonly refilling: ReadonlySignal<boolean>
+  /** No song was left for the endless list when it asked last. */
+  readonly ranOut: ReadonlySignal<boolean>
   /** Plays a row because someone chose it. */
   playRow: (key: string) => void
   next: () => void
@@ -99,6 +107,7 @@ interface Loaded {
 
 const EDITS: Action['type'][] = [
   'append', 'insert', 'insertAfterCurrent', 'replace', 'remove', 'move', 'sort', 'clear',
+  'startDynamic', 'refill', 'stopDynamic', 'goBack',
 ]
 const ACTIVE: EngineState['status'][] = ['loading', 'playing', 'stalled']
 
@@ -165,7 +174,11 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
   }
   page.document.addEventListener('visibilitychange', onHidden)
   page.window.addEventListener('pagehide', saveNow)
-  page.window.addEventListener('online', hurry)
+  const onOnline = () => {
+    hurry()
+    endless.retry()
+  }
+  page.window.addEventListener('online', onOnline)
 
   const outbox = new Outbox({
     storage: options.storage,
@@ -192,6 +205,10 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     now,
     validate: parseSaved,
     empty: () => ({ working: emptyWorking(), positionMs: 0 }),
+    // The playlist that an endless one replaced can be long. Without it, only Go back is lost.
+    smaller({ working: w, positionMs }) {
+      return w.dynamic?.before ? { working: { ...w, dynamic: { ...w.dynamic, before: null } }, positionMs } : null
+    },
     async request(path, init) {
       if (init.method !== 'GET') return options.request(path, init)
       unread.add(init.profileId)
@@ -206,6 +223,34 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     random: (bytes) => void crypto.getRandomValues(bytes),
     emit(event) {
       if (owner !== null) outbox.add(event, owner)
+    },
+  })
+
+  const endless = createEndless({
+    request: options.request,
+    owner: () => owner,
+    working: () => working.peek(),
+    sounding() {
+      const w = working.peek()
+      const ids = [loaded.peek()?.source.trackId, trackOf(w, w.current), pending.peek()?.trackId]
+      return ids.filter((id) => id !== undefined)
+    },
+    add(trackIds, refill) {
+      if (!refill) return set(change({ type: 'topUp', trackIds }), false)
+      const before = working.peek()
+      const next = change({ type: 'refill', trackIds, keep: pending.peek()?.key })
+      if (next === before) return
+      undoSteps.push(before)
+      set(next, false)
+      offerUndo('Refilled the playlist')
+    },
+    nothing: (name) => showToast(`No other song matches ${name}`),
+    refused(message) {
+      showToast(`The playlist could not be refilled. ${message}`, { label: 'Retry', run: refill })
+    },
+    gone(name) {
+      set(change({ type: 'stopDynamic' }))
+      showToast(`${name} is gone, so no more songs are added. The ones here stay.`)
     },
   })
 
@@ -243,14 +288,20 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
 
   // Changing the playlist
 
-  /** Everything that follows from a new playlist, or from a new current row. */
-  function set(next: Working): void {
+  /**
+   * Everything that follows from a new playlist, or from a new current row. `fill` is false when
+   * the rows come from the server just now, so that a short list is not asked about twice.
+   */
+  function set(next: Working, fill = true): void {
     const before = working.peek()
     if (next !== before) {
       working.value = next
       touched = true
     }
     if (next.rows !== before.rows) wantTracks()
+    if (next.dynamic?.playlistId !== before.dynamic?.playlistId) endless.forget()
+    const moved = next.rows !== before.rows || next.place !== before.place
+    if (fill && next.dynamic && (moved || !before.dynamic)) endless.topUp()
 
     const wish = pending.peek()
     const goneFrom = (key: string) =>
@@ -282,7 +333,30 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     set(next)
   }
 
+  /** A row starts. In an endless list, that is as far back as undo goes. */
+  function begin(next: Working): void {
+    const { current } = working.peek()
+    set(next)
+    if (next.dynamic && next.current !== current) undoSteps = new Undo()
+  }
+
+  /**
+   * The playlist that the endless one replaced. As with Replace and Undo, a song that is heard
+   * plays to its end, and the list then goes on after the row where it was. Without sound, that
+   * row is the one to play.
+   */
+  function goBackToEarlier(): void {
+    const before = working.peek()
+    let next = change({ type: 'goBack' })
+    if (next === before) return
+    if (!audible() && pending.peek()?.how !== 'auto') unload()
+    const row = loaded.peek()
+    if (row && row.key !== next.current) next = change({ type: 'setCurrent', key: null }, next)
+    edit(next)
+  }
+
   function dispatch(action: Action): void {
+    if (action.type === 'goBack') return goBackToEarlier()
     // Without sound, the old song would only stand in the way of the new list.
     if ((action.type === 'replace' || action.type === 'clear') && !audible() && !pending.peek()) {
       const at = positionMs()
@@ -398,7 +472,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     engine.load(own, { autoplay: wanted.peek(), startMs })
     lastStatus = engine.state.peek().status
     if (!same) tracker.start(trackId, tracks.all.peek().get(trackId)?.lengthMs ?? 0)
-    set(next)
+    begin(next)
   }
 
   /** The playlist once the row plays. */
@@ -410,7 +484,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     } else {
       w = withoutSkipped(w, key)
     }
-    return change({ type: 'setCurrent', key }, w)
+    // A row tapped while this one was about to start must still be there when its turn comes.
+    return change({ type: 'setCurrent', key, keep: pending.peek()?.key }, w)
   }
 
   /** Says which rows are passed over on the way to `key`, and takes them out of the queue. */
@@ -579,7 +654,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       forgetNext()
       const next = made({ key, how: 'auto' })
       tracker.start(source.trackId, tracks.all.peek().get(source.trackId)?.lengthMs ?? 0)
-      set(next)
+      begin(next)
     }),
   )
 
@@ -669,6 +744,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
 
     owner = id
     undoSteps = new Undo()
+    endless.forget()
     unplayable.clear()
     failures = 0
     deferred = []
@@ -720,6 +796,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     wantTracks()
     // In the engine before anyone presses play, so that iOS sees the tap and the sound together.
     if (saved.working.current !== null) start(saved.working.current, 'resume', saved.positionMs)
+    // An answer may have been on its way when the page closed.
+    endless.topUp()
   }
 
   /** What someone does before the playlist is there is done as soon as it is. */
@@ -862,6 +940,30 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     if (snapshot) set(change({ type: 'restore', snapshot }))
   })
 
+  function offerUndo(message: string): void {
+    const step = undoSteps.last
+    showToast(message, {
+      label: 'Undo',
+      run() {
+        // It takes back the last edit, which by now may be another one.
+        if (step !== null && undoSteps.last === step) undo()
+        else showToast('The playlist has changed since, so nothing was undone.')
+      },
+    })
+  }
+
+  const refill = act(() => endless.refill())
+
+  const playEndlessly = act((playlistId: number, name: string, trackIds: number[]) => {
+    const next = change({ type: 'startDynamic', playlistId, name, trackIds })
+    if (next === working.peek()) return
+    // It may be the same smart playlist again.
+    endless.forget()
+    undoSteps.push(working.peek())
+    set(next, false)
+    playRow(next.rows[0]!.key)
+  })
+
   // What others see
 
   const engineStatus = computed(() => engine.state.value.status)
@@ -925,7 +1027,9 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       plan()
     }),
     follow(() => loginNeeded.value, (needed) => {
-      if (!needed) hurry()
+      if (needed) return
+      hurry()
+      endless.retry()
     }),
     follow(() => profileId.value, (id) => batch(() => switchTo(id))),
   ]
@@ -934,6 +1038,10 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     working,
     dispatch: act(dispatch),
     undo,
+    offerUndo,
+    refill,
+    refilling: endless.refilling,
+    ranOut: endless.ranOut,
     playRow,
     next,
     previous,
@@ -963,6 +1071,9 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     seek,
     togglePlay: () => (playing.peek() ? pause() : play()),
     undo,
+    unlock: () => options.unlock(),
+    playEndlessly,
+    goBack: act(() => dispatch({ type: 'goBack' })),
   }
 
   return {
@@ -971,13 +1082,14 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       profileToken++
       drop()
       forgetNext()
+      endless.forget()
       tracks.forget()
       for (const stop of stops) stop()
       outbox.dispose()
       deviceState.dispose()
       page.document.removeEventListener('visibilitychange', onHidden)
       page.window.removeEventListener('pagehide', saveNow)
-      page.window.removeEventListener('online', hurry)
+      page.window.removeEventListener('online', onOnline)
     },
   }
 }

@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { profileId } from '../api/client'
 import { App } from '../App'
 import { showPane, visiblePane } from '../layout/panes'
@@ -240,7 +240,7 @@ test.each([
   expect(player.replace).not.toHaveBeenCalled()
 })
 
-test('only smart playlists offer Edit rules', async () => {
+test('only smart playlists offer Play endlessly and Edit rules', async () => {
   server()
   const user = await show()
   const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
@@ -249,7 +249,64 @@ test('only smart playlists offer Edit rules', async () => {
   expect(items()).toEqual(both)
   await user.keyboard('{Escape}')
   await user.click(screen.getByRole('button', { name: 'Actions for Favorites' }))
-  expect(items()).toEqual([...both, 'Edit rules'])
+  expect(items()).toEqual(['Play endlessly', ...both, 'Edit rules'])
+})
+
+describe('Play endlessly', () => {
+  const unlock = vi.fn()
+  const playEndlessly = vi.fn()
+  const goBack = vi.fn()
+  beforeEach(() => {
+    commands.current = { ...player, unlock, playEndlessly, goBack }
+  })
+  const PATH = 'POST /api/smart/1/next'
+
+  test('asks for the song to start with and 15 more, and unlocks the audio within the tap', async () => {
+    const slow = held()
+    const fake = server({ [PATH]: slow.handler })
+    const user = await show()
+    await choose(user, 'Favorites', 'Play endlessly')
+    expect(fake.sent(PATH)).toMatchObject([{ body: { count: 16, upcoming: [], recent: [] } }])
+    expect(unlock).toHaveBeenCalledOnce()
+    expect(playEndlessly).not.toHaveBeenCalled()
+    slow.give({ body: { trackIds: [4, 2] } })
+    await screen.findByText('Playing Favorites endlessly')
+    expect(playEndlessly).toHaveBeenCalledExactlyOnceWith(1, 'Favorites', [4, 2])
+    expect(player.replace).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Go back' }))
+    expect(goBack).toHaveBeenCalledOnce()
+  })
+
+  test('without a match nothing is replaced', async () => {
+    server({ [PATH]: () => ({ body: { trackIds: [] } }) })
+    const user = await show()
+    await choose(user, 'Favorites', 'Play endlessly')
+    await screen.findByText('No tracks match Favorites')
+    expect(playEndlessly).not.toHaveBeenCalled()
+  })
+
+  test('is dropped when another playlist is opened meanwhile', async () => {
+    const slow = held()
+    server({ [PATH]: slow.handler })
+    const user = await show()
+    await choose(user, 'Favorites', 'Play endlessly')
+    await user.click(screen.getByRole('button', { name: /^Quiet/ }))
+    await screen.findByText('Opened Quiet')
+    slow.give({ body: { trackIds: [4] } })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(playEndlessly).not.toHaveBeenCalled()
+  })
+
+  test('says when it did not work, with Retry', async () => {
+    const error = { code: 'http_error', message: 'Try later' }
+    const fake = server({ [PATH]: () => ({ status: 500, body: { error } }) })
+    const user = await show()
+    await choose(user, 'Favorites', 'Play endlessly')
+    await screen.findByText('Favorites could not be played endlessly. Try later')
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(fake.sent(PATH)).toHaveLength(2)
+    expect(unlock).toHaveBeenCalledTimes(2)
+  })
 })
 
 test('Rename sends the new name and puts the focus back', async () => {

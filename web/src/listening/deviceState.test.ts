@@ -60,6 +60,30 @@ function deviceState(storage: Store | null = store): DeviceState<Saved> {
 const puts = () => calls.filter((call) => call.method === 'PUT')
 const sentRows = () => puts().map((c) => (c.body as { state: { data: Saved } }).state.data.rows)
 
+test('what the server would refuse goes there smaller, and stays whole in storage', async () => {
+  const smaller = vi.fn((state: Saved) => (state.note ? { rows: state.rows } : null))
+  const state = new DeviceState<Saved>({
+    storage: store, timers, page, validate, empty, smaller,
+    now: () => Date.now(),
+    request: (path, init) => {
+      calls.push({ ...init, path, atMs: 0 })
+      return server(init)
+    },
+  })
+  made.push(state)
+  const limit = 1024 * 1024
+  // Two bytes each, so that the characters alone would fit.
+  const note = 'é'.repeat(limit / 2)
+  state.save(1, { rows: [1], note: note.slice(100) })
+  await settle()
+  expect(puts()[0]!.body).toMatchObject({ state: { data: { rows: [1], note: note.slice(100) } } })
+  expect(smaller).not.toHaveBeenCalled()
+  state.save(2, { rows: [2], note })
+  await settle()
+  expect(puts()[1]!.body).toEqual({ state: { savedAt: 1_000_000, data: { rows: [2] } } })
+  expect(JSON.parse(store.getItem('fig.state.2')!)).toMatchObject({ data: { note } })
+})
+
 test('saves in browser storage at once, and on the server with the time', async () => {
   deviceState().save(2, { rows: [1] })
   expect(JSON.parse(store.getItem('fig.state.2') ?? '')).toEqual({
