@@ -1,0 +1,94 @@
+/* The moodbar: the seek slider, and the thumbnail in a playlist row. */
+
+.fig-moodbar-thumb {
+  display: block;
+  flex: none;
+  width: 100px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+/* The whole box takes the finger. The bar inside it looks slimmer. */
+.fig-moodbar-seek {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.fig-moodbar-seek[aria-disabled='true'] {
+  cursor: default;
+}
+
+.fig-moodbar-bar {
+  position: absolute;
+  top: 5px;
+  right: 0;
+  left: 0;
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid var(--bar-deep);
+  border-radius: 4px;
+}
+
+/* Plain blue until the colors are painted over it. */
+.fig-moodbar-seek canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--bar);
+}
+
+/* What has been played is marked under the bar, so the colors stay as they are. */
+.fig-moodbar-line {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.fig-moodbar-played {
+  height: 100%;
+  background: var(--ink);
+}
+
+.fig-moodbar-head {
+  position: absolute;
+  top: 5px;
+  width: 3px;
+  height: 30px;
+  margin-left: -1px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--ink);
+  pointer-events: none;
+}
+
+.fig-moodbar-head::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -6px;
+  border: 7.5px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+}
+
+.fig-moodbar-time {
+  position: absolute;
+  bottom: 100%;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  pointer-events: none;
+}

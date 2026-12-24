@@ -42,8 +42,8 @@ async function serverError(response: Response): Promise<ApiError> {
   return new ApiError('http_error', response.status, `The request failed (${response.status})`)
 }
 
-/** Call the API. `path` starts with /api/. A 204 gives undefined. Throws ApiError. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** One request with the login handling every call shares. Gives a 2xx answer or throws ApiError. */
+async function send(path: string, init: { method?: string; body?: unknown }): Promise<Response> {
   // With this header, Access answers 401 in place of a redirect, where that is enabled.
   const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' }
   if (profileId.value !== null) headers['X-Fig-Profile'] = String(profileId.value)
@@ -76,10 +76,34 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
   if (!response.ok) throw await serverError(response)
   loginNeeded.value = false
+  return response
+}
+
+/** Call the API. `path` starts with /api/. A 204 gives undefined. Throws ApiError. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const response = await send(path, init)
   if (response.status === 204) return undefined as T
   try {
     return (await response.json()) as T
   } catch {
     throw new ApiError('bad_response', response.status, 'The server sent an answer that cannot be read')
+  }
+}
+
+/** GET an answer that is not JSON, with the same login handling as api(). Throws ApiError. */
+export async function apiBytes(
+  path: string,
+): Promise<{ status: number; retryAfter: string | null; bytes: Uint8Array }> {
+  const response = await send(path, {})
+  let buffer: ArrayBuffer
+  try {
+    buffer = await response.arrayBuffer()
+  } catch {
+    throw new ApiError('network', 0, 'The server cannot be reached')
+  }
+  return {
+    status: response.status,
+    retryAfter: response.headers.get('Retry-After'),
+    bytes: new Uint8Array(buffer),
   }
 }
