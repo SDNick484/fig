@@ -46,6 +46,7 @@ both sides of the API.
 |---|---|
 | API router (its routes start with `/api/`) | `src/fig/api/registry.py` |
 | Job handler | `src/fig/jobs/registry.py` |
+| Job to run after each library scan | `src/fig/library/after_scan.py` |
 | Lyrics, wiki, or cover provider | `src/fig/providers/registry.py` |
 | Sidebar tab | `web/src/sidebar/registry.ts` |
 | Context tab | `web/src/context/registry.ts` |

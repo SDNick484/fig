@@ -213,3 +213,18 @@ def test_add_tells_the_listener(queue: JobQueue) -> None:
     queue.on_add = lambda: seen.append(queue.get("mood", "a"))
     queue.add("mood", "a")
     assert seen[0] is not None  # after the commit
+
+
+def test_a_job_that_waits_after_a_failure_can_be_hurried(queue: JobQueue) -> None:
+    queue.add("scan", "a")
+    queue.add("scan", "b")
+    for job in (queue.claim(), queue.claim()):
+        assert job is not None
+        queue.fail(job.id, job.run, "broken")
+    assert queue.claim() is None
+    queue.hurry("scan", "b")
+    job = queue.claim()
+    assert job is not None
+    assert (job.key, job.attempts) == ("b", 1)
+    queue.hurry("scan", "b")  # running, and left alone
+    assert queue.get("scan", "b") == job

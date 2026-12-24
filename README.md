@@ -76,3 +76,4 @@ One line per feature, added at the end of this table.
 | Online lyrics | Lyrics from LRCLIB for songs that have none of their own, unless `FIG_PROVIDERS_ENABLED` is `false` |
 | Fetched covers | An album without a cover of its own gets one from the Cover Art Archive, unless providers are turned off |
 | Playback anywhere | A browser gets the original file when it can play it, and otherwise an AAC copy at 160 kbps. Away from home, large files are converted too, which saves data |
+| Library scan | Finds new, changed, and moved music at startup, every 30 minutes, and on request. A renamed folder keeps its history, and a share that goes away hides nothing |

@@ -14,6 +14,7 @@ from fig.errors import install_error_handlers
 from fig.frontend import Frontend
 from fig.jobs.queue import JobQueue
 from fig.jobs.worker import Worker
+from fig.library.scans import ScanTimer
 from fig.providers.service import ProviderService
 from fig.security.middleware import install_security
 from fig.smart.defaults import ensure_all_defaults
@@ -31,18 +32,21 @@ def create_app(settings: Settings) -> FastAPI:
     ensure_all_defaults(db)
     jobs = JobQueue(db)
     worker = Worker(jobs, settings)
+    scan_timer = ScanTimer(jobs, settings.scan_interval_minutes)
     transcoder = make_transcoder(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if settings.run_worker:
             worker.start()
+            scan_timer.start()
         transcoder.start()
         try:
             yield
         finally:
             await asyncio.to_thread(transcoder.stop)
             await asyncio.to_thread(worker.stop)
+            await asyncio.to_thread(scan_timer.stop)
 
     # The documentation pages load scripts from other sites, so there are none.
     app = FastAPI(

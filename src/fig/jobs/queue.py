@@ -66,6 +66,14 @@ class JobQueue:
             )
         self.on_add()
 
+    def hurry(self, kind: str, key: str) -> None:
+        """End the retry delay of a job that waits. Call it before add(), which wakes the worker."""
+        with self.db.write() as conn:
+            conn.execute(
+                "UPDATE jobs SET run_at = 0 WHERE kind = ? AND key = ? AND state = 'queued'",
+                (kind, key),
+            )
+
     def get(self, kind: str, key: str) -> Job | None:
         """The job as it stands. None means it was never added, or it is done."""
         with self.db.read() as conn:
