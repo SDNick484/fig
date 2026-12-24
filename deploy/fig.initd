@@ -1,0 +1,44 @@
+#!/sbin/openrc-run
+# OpenRC service for fig, installed as /etc/init.d/fig by ha-deploy (deploy/app.toml). Settings
+# come from /etc/conf.d/fig, which OpenRC reads first: deploy/fig.confd is an example of it.
+# shellcheck shell=sh
+# shellcheck disable=SC2034  # OpenRC reads these.
+name="fig"
+description="fig, a self-hosted web music player"
+supervisor="supervise-daemon"
+respawn_delay=5
+respawn_max=10
+respawn_period=600
+# Time for the job worker to stop, and for open streams to end.
+retry="TERM/30/KILL/5"
+command_user="fig:fig"
+output_log="/var/log/fig.log"
+error_log="/var/log/fig.log"
+
+depend() {
+	need net
+	use dns
+	# The music may be a network share.
+	after firewall localmount netmount
+}
+
+start_pre() {
+	: "${FIG_BIND_ADDRESS:=127.0.0.1}" "${FIG_PORT:=8080}"
+	: "${FIG_MUSIC_DIR:=/mnt/music}" "${FIG_DATA_DIR:=/var/lib/fig}"
+	# The release itself and not `current`, so that a process never sees files, or the COMMIT, of
+	# a release that it does not run.
+	release=$(readlink -f /opt/fig/current) || return 1
+	FIG_WEB_DIR=$release/web
+	directory=$release
+	command=$release/venv/bin/python
+	# No access log: it would grow with every song. No proxy headers: the address must be the peer.
+	command_args="-m uvicorn --factory fig.app:create_app_from_env --host $FIG_BIND_ADDRESS
+		--port $FIG_PORT --no-proxy-headers --no-server-header --no-access-log
+		--timeout-graceful-shutdown 3"
+	# Every setting of /etc/conf.d/fig, also one that is newer than this script.
+	for setting in $(set | sed -n 's/^\(FIG_[A-Z_]*\)=.*/\1/p'); do
+		export "${setting?}"
+	done
+	export HOME="$FIG_DATA_DIR" PYTHONUNBUFFERED=1
+	checkpath -f -o fig:fig -m 0640 /var/log/fig.log
+}
