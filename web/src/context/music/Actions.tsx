@@ -1,21 +1,11 @@
 import { profileId, ApiError } from '../../api/client'
 import { commands } from '../../player/commands'
-import { PlusIcon } from '../../ui/icons'
-import { Menu } from '../../ui/Menu'
+import { AddActions, type Action } from '../../ui/AddActions'
 import { showToast } from '../../ui/Toast'
-
-type Command = 'append' | 'queue' | 'playNow' | 'replace'
-
-const ACTIONS: [string, Command][] = [
-  ['Append', 'append'],
-  ['Queue', 'queue'],
-  ['Play now', 'playNow'],
-  ['Replace playlist', 'replace'],
-]
 
 export type Ids = () => number[] | Promise<number[]>
 
-export async function run(command: Command, ids: Ids): Promise<void> {
+export async function run(command: Action, ids: Ids): Promise<void> {
   const profile = profileId.value
   try {
     let found = ids()
@@ -33,21 +23,10 @@ export async function run(command: Command, ids: Ids): Promise<void> {
 export function Actions({ name, ids }: { name: string; ids: Ids }) {
   return (
     <span class="fig-music-actions">
-      <button
-        type="button"
-        class="fig-icon-button"
-        aria-label={`Append ${name}`}
-        onClick={() => void run('append', ids)}
-        onDblClick={(event) => event.stopPropagation()}
-      >
-        <PlusIcon />
-      </button>
-      <Menu
-        label={`Actions for ${name}`}
-        items={ACTIONS.map(([label, command]) => ({
-          label,
-          onSelect: () => void run(command, ids),
-        }))}
+      <AddActions
+        name={name}
+        menuLabel={`Actions for ${name}`}
+        onAction={(action) => void run(action, ids)}
       />
     </span>
   )

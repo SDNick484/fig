@@ -1,6 +1,7 @@
 // What can be done with a node or a track, and dragging it onto the playlist.
 import { ApiError } from '../api/client'
 import { commands } from '../player/commands'
+import type { Action } from '../ui/AddActions'
 import { showToast } from '../ui/Toast'
 import { trackIds, type View } from './store'
 
@@ -9,15 +10,6 @@ export const DRAG_TYPE = 'application/x-fig-tracks'
 
 /** A node, by its path, or one track. */
 export type Target = { path: readonly string[] } | { trackId: number }
-
-export type Action = 'append' | 'queue' | 'playNow' | 'replace'
-
-export const ACTIONS: readonly [Action, string][] = [
-  ['append', 'Append'],
-  ['queue', 'Queue'],
-  ['playNow', 'Play now'],
-  ['replace', 'Replace playlist'],
-]
 
 const tracks = (count: number) => (count === 1 ? '1 track' : `${count} tracks`)
 

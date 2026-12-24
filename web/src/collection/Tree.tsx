@@ -2,10 +2,10 @@
 import type { TargetedKeyboardEvent, TargetedMouseEvent } from 'preact'
 import { useMemo, useRef, useState } from 'preact/hooks'
 import type { Track } from '../api/types'
-import { ChevronIcon, PlusIcon } from '../ui/icons'
-import { Menu } from '../ui/Menu'
+import { AddActions } from '../ui/AddActions'
+import { ChevronIcon } from '../ui/icons'
 import { VirtualList } from '../ui/VirtualList'
-import { ACTIONS, prepareDrag, run, startDrag, type Target } from './actions'
+import { prepareDrag, run, startDrag, type Target } from './actions'
 import { loadNode, opened, setOpen, type CollectionNode, type Entry, type View } from './store'
 
 const ROW = 40
@@ -165,21 +165,11 @@ function Item({ view, row, active, pointer }: ItemProps) {
           </span>
         )}
       </div>
-      <button
-        type="button"
-        class="fig-icon-button"
-        aria-label={`Append ${label}`}
+      <AddActions
+        name={label}
+        menuLabel={`More for ${label}`}
         tabIndex={active ? 0 : -1}
-        onClick={() => run(view, target, 'append')}
-      >
-        <PlusIcon />
-      </button>
-      <Menu
-        label={`More for ${label}`}
-        items={ACTIONS.map(([action, name]) => ({
-          label: name,
-          onSelect: () => run(view, target, action),
-        }))}
+        onAction={(action) => run(view, target, action)}
       />
     </div>
   )
