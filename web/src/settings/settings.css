@@ -112,3 +112,15 @@
   display: block;
   font-weight: bold;
 }
+
+.fig-listenbrainz-token {
+  -webkit-text-security: disc;
+}
+
+.fig-listenbrainz-body a {
+  color: var(--link);
+}
+
+.fig-listenbrainz-body .fig-settings-note {
+  margin: 0;
+}
