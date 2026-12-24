@@ -292,7 +292,9 @@ def run(conn: sqlite3.Connection, node: Node, profile_id: int) -> list[int]:
         ("filename:songs", []),
         ("filename:old", []),
         # Numbers. An unknown one is not below or above anything.
-        ("year:1989", [1]),
+        # A remaster is found by its original year, the one that is shown.
+        ("year:1970", [1]),
+        ("year:1989", []),
         ("year:>=1990", [2, 3]),
         ("year:<1990", [1]),
         ("year:<=1990", [1, 2]),

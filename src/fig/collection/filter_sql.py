@@ -36,7 +36,9 @@ _BARE = "||char(31)||".join(
 )
 
 _NUMBERS = {
-    "year": "t.year",
+    # The year that is shown, so that a remaster is found by the year beside it. The
+    # reference compares the file's own year.
+    "year": "t.effective_original_year",
     "originalyear": "t.effective_original_year",
     "track": "t.track_no",
     "disc": "t.disc_no",
