@@ -1,0 +1,559 @@
+/* The look of spec 4.4: blue context boxes with solid header bars, vertical tabs,
+   and striped rows. Fig purple marks only what is playing and the play button.
+   tooling/theme.test.ts checks the contrast of every pair of colors in use. */
+
+:root {
+  --ink: #1b2840;
+  --paper: #ffffff;
+  --stripe: #eef3fa;
+  --context: #d9e5f4;
+  --bar: #4470a8;
+  --fig: #8a2a5b;
+  --star: #d99a00;
+
+  --ink-soft: #52617a; /* secondary text, on paper, stripe, or context only */
+  --bar-deep: #2f5486;
+  --chrome: #c3d2e6; /* tab strips and pane headers */
+  --line: #b7c7dd;
+  --warn: #f2b632; /* queue numbers and the login banner */
+  --focus: #a35200;
+  --star-edge: #8a6200; /* gives stars 3 to 1 against light backgrounds */
+
+  --touch: 40px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    13px/1.45 Verdana, 'DejaVu Sans', sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+input,
+select {
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  min-height: 0;
+}
+
+a {
+  color: var(--bar-deep);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-size: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.fig-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- shared pieces for the panes ---------- */
+
+/* A pane fills the space it is given: an optional .fig-pane-header, then .fig-scroll. */
+.fig-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.fig-pane-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 8px 4px 12px;
+  background: var(--chrome);
+  font-weight: bold;
+}
+
+.fig-pane-header > h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fig-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.fig-empty {
+  margin: 0;
+  padding: 16px;
+}
+
+/* A context box: <section class="fig-box"><h3 class="fig-box-head">. */
+.fig-box {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.fig-box-head {
+  padding: 7px 11px;
+  background: var(--bar);
+  color: var(--paper);
+  font-weight: bold;
+}
+
+.fig-box-body {
+  padding: 11px;
+}
+
+/* A dense row. Striped by .fig-stripe (virtual lists) or by .fig-rows (plain lists). */
+.fig-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 8px 0 11px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.fig-stripe,
+.fig-rows > .fig-row:nth-child(even) {
+  background: var(--stripe);
+}
+
+/* What is playing. */
+.fig-current,
+.fig-rows > .fig-current:nth-child(even) {
+  background: var(--fig);
+  color: var(--paper);
+}
+
+.fig-current .fig-row {
+  background: transparent;
+}
+
+.fig-current :focus-visible,
+.fig-current:focus-visible,
+.fig-box-head :focus-visible {
+  outline-color: var(--paper);
+}
+
+.fig-dim {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.fig-current .fig-dim,
+.fig-current.fig-dim {
+  color: var(--paper);
+}
+
+.fig-button,
+.fig-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-decoration: none;
+}
+
+.fig-button {
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.fig-icon-button {
+  flex: none;
+  padding: 0;
+}
+
+.fig-button:disabled,
+.fig-icon-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.fig-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- layout ---------- */
+
+.fig-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+.fig-work {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.fig-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 46px;
+  padding-top: 8px;
+  border-right: 1px solid var(--line);
+  background: var(--chrome);
+}
+
+.fig-rail > [role='tab'] {
+  width: 42px;
+  min-height: 132px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  background: transparent;
+  writing-mode: vertical-rl;
+  /* Turned so that it reads upwards, as in 1.4. */
+  rotate: 180deg;
+}
+
+.fig-rail > [role='tab'][aria-selected='true'] {
+  background: var(--context);
+  box-shadow: inset 3px 0 0 var(--bar);
+  font-weight: bold;
+}
+
+.fig-sidebar {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+.fig-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+
+.fig-panel {
+  height: 100%;
+  min-height: 0;
+}
+
+.fig-panel[hidden] {
+  display: none;
+}
+
+/* Narrow to look at, wider to hold. */
+.fig-splitter {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 6px;
+  background: var(--chrome);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.fig-splitter::before {
+  content: '';
+  position: absolute;
+  inset: 0 -9px;
+}
+
+.fig-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 6px 8px 0;
+  background: var(--chrome);
+}
+
+.fig-tabs > [role='tab'] {
+  flex: 1;
+  min-height: var(--touch);
+  border: 0;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+}
+
+.fig-tabs > [role='tab'][aria-selected='true'] {
+  background: var(--context);
+  font-weight: bold;
+}
+
+.fig-context {
+  background: var(--context);
+}
+
+.fig-context > .fig-panel {
+  flex: 1;
+  overflow: auto;
+}
+
+.fig-nav {
+  display: flex;
+  flex: none;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.fig-nav > [role='tab'] {
+  flex: 1;
+  height: 50px;
+  border: 0;
+  background: transparent;
+}
+
+.fig-nav > [role='tab'][aria-selected='true'] {
+  box-shadow: inset 0 3px 0 var(--bar);
+  color: var(--bar-deep);
+  font-weight: bold;
+}
+
+.fig-banner {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 12px;
+  background: var(--warn);
+}
+
+.fig-banner > p {
+  flex: 1;
+  min-width: 200px;
+  margin: 0;
+}
+
+/* ---------- menu, stars, lists, and toast ---------- */
+
+.fig-menu-anchor {
+  display: inline-flex;
+}
+
+.fig-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.fig-menu {
+  position: fixed;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  overflow: auto;
+  padding: 5px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 26px rgb(27 40 64 / 32%);
+  font-weight: normal;
+}
+
+/* A menu opened from the current row is white like any other. */
+.fig-menu.fig-menu > :focus-visible {
+  outline-color: var(--focus);
+}
+
+.fig-menu > [role='menuitem'] {
+  flex: none;
+  min-height: var(--touch);
+  padding: 0 15px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.fig-menu > [role='menuitem']:hover,
+.fig-menu > [role='menuitem']:focus {
+  background: var(--stripe);
+}
+
+.fig-menu > [role='menuitem']:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.fig-stars {
+  display: inline-flex;
+  flex: none;
+  color: var(--star);
+}
+
+.fig-stars > span {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  width: 16px;
+}
+
+.fig-stars .fig-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--star-edge);
+}
+
+.fig-stars .fig-star-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 16px;
+  overflow: hidden;
+}
+
+.fig-stars .fig-star-fill .fig-icon {
+  fill: var(--star);
+}
+
+.fig-stars[data-editable] {
+  min-height: var(--touch);
+  align-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fig-stars[data-editable] > span {
+  width: 32px;
+}
+
+.fig-stars[data-editable] .fig-icon {
+  width: 32px;
+  height: 24px;
+}
+
+.fig-stars[data-editable] .fig-star-fill {
+  height: 24px;
+}
+
+.fig-current .fig-stars {
+  color: var(--paper);
+}
+
+.fig-current .fig-stars .fig-icon {
+  stroke: var(--paper);
+}
+
+.fig-current .fig-stars .fig-star-fill .fig-icon {
+  fill: var(--paper);
+}
+
+.fig-virtual {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.fig-virtual-space {
+  position: relative;
+}
+
+.fig-virtual-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  overflow: hidden;
+}
+
+.fig-toast {
+  position: fixed;
+  bottom: 130px;
+  left: 50%;
+  z-index: 30;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+
+.fig-toast > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 8px 26px rgb(27 40 64 / 32%);
+}
