@@ -52,3 +52,4 @@ One line per change, added at the end of this file.
 - On a phone, messages appear above the player and the playlist's footer, and no longer cover their buttons.
 - Browser smoke test: `make smoke` and a CI job play generated songs in Chromium and WebKit, at iPad and phone sizes, against the real server.
 - Play start: each play and skip records when its sound first moved (startedAt), stored as a whole number that is never later than its time; events from before it are still sent.
+- Endless playlist state: a smart playlist that keeps 5 played and 15 upcoming songs, remembers the last 1,000 it added, and gives back the playlist it replaced, as pure functions for the player.

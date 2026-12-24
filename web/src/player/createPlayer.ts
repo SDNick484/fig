@@ -442,7 +442,10 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     if (how === 'back') return at < 0 ? w : { ...w, history: w.history.slice(0, at) }
     let next = w
     if (how === 'tap' && w.queue.includes(key)) next = change({ type: 'toggleQueue', keys: [key] }, next)
-    return { ...change({ type: 'setCurrent', key }, next), current: w.current, history: w.history }
+    next = change({ type: 'setCurrent', key }, next)
+    // An endless list may have dropped its oldest rows.
+    const left = new Set(next.rows.map((row) => row.key))
+    return { ...next, current: w.current, history: w.history.filter((row) => left.has(row)) }
   }
 
   /** The row cannot be played. On to the next one, unless that has happened too often. */

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { key, player } from '../playlist/fixtures'
 import { parseSaved } from './saved'
 
@@ -40,4 +40,53 @@ test.each([
 
 test.each([null, 'text', {}, { working: null }])('not a state at all: %j', (value) => {
   expect(parseSaved(value)).toBeNull()
+})
+
+describe('an endless list', () => {
+  const endless = run(
+    working,
+    { type: 'startDynamic', playlistId: 9, name: 'Never played', trackIds: [5, 6, 7] },
+    { type: 'setRepeat', repeat: 'track' },
+  )
+  const parse = (w: unknown) => parseSaved(JSON.parse(JSON.stringify({ working: w, positionMs: 0 })))?.working
+  const withDynamic = (change: object) => ({ ...endless, dynamic: { ...endless.dynamic, ...change } })
+  const plain = { ...endless, dynamic: null }
+
+  test('comes back the same, with the playlist it replaced', () => {
+    expect(parse(endless)).toEqual(endless)
+    expect(parse(withDynamic({ before: null }))).toEqual(withDynamic({ before: null }))
+  })
+
+  test('a state from version 1 has none', () => {
+    const old: Partial<typeof working> = { ...working }
+    delete old.dynamic
+    expect(parse(old)).toStrictEqual(working)
+    // The replaced playlist may be as old.
+    expect(parse(withDynamic({ before: old }))).toEqual(endless)
+  })
+
+  test.each([
+    ['not an object', 'yes'],
+    ['no smart playlist', { ...endless.dynamic, playlistId: 0 }],
+    ['no name', { ...endless.dynamic, name: null }],
+    ['no recent songs', { ...endless.dynamic, recent: undefined }],
+    ['a recent song that is none', { ...endless.dynamic, recent: [5, 'x'] }],
+    ['a damaged replaced playlist', { ...endless.dynamic, before: { ...working, order: [] } }],
+    ['a replaced playlist that is none', { ...endless.dynamic, before: 'x' }],
+  ])('damaged, %s: it is dropped, and the rows are kept', (_name, dynamic) => {
+    expect(parse({ ...endless, dynamic })).toEqual(plain)
+  })
+
+  test('is dropped with modes or an order it cannot have', () => {
+    const order = [...endless.order].reverse()
+    for (const change of [{ shuffle: 'tracks' }, { repeat: 'playlist' }, { order }]) {
+      expect(parse({ ...endless, ...change })).toEqual({ ...plain, ...change })
+    }
+  })
+
+  test('the replaced playlist is never endless itself, and only 1,000 songs are remembered', () => {
+    expect(parse(withDynamic({ before: endless }))!.dynamic!.before).toEqual(plain)
+    const recent = Array.from({ length: 1001 }, (_, i) => i + 1)
+    expect(parse(withDynamic({ recent }))!.dynamic!.recent).toEqual(recent.slice(1))
+  })
 })

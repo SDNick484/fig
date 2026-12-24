@@ -17,12 +17,24 @@
 //   { type: 'setCurrent', key, back? }          a row starts playing; back: true when it came from previous()
 //   { type: 'markSaved', loadedFrom, trackIds } after Save and Save as, with the track IDs that were saved
 //   { type: 'restore', snapshot }               undo: bring back what Undo.undo() returned
+//   { type: 'startDynamic', playlistId, name, trackIds }  replace the rows with an endless list, and keep them in `before`
+//   { type: 'topUp', trackIds }                 the endless list adds rows at the end
+//   { type: 'refill', trackIds }                the endless list has other rows in place of the upcoming ones
+//   { type: 'stopDynamic' }                     keep the rows as a normal playlist
+//   { type: 'goBack' }                          bring back the playlist the endless list replaced
+//
+// While the list is endless (see dynamic.ts), sort leaves the played rows and the current one alone,
+// setShuffle and markSaved do nothing, and setRepeat takes only off and track.
 import type { Track } from '../api/types'
 import type { LoadedFrom } from '../player/commands'
+import {
+  addRecent, catchUp, placeAt, recentAfterUndo, rowsWhenStarted, tooOld, upcomingIds,
+} from './dynamic'
+import type { Dynamic } from './dynamic'
 import { mergeShuffled, playsAfterWrap, shuffledOrder } from './order'
 
 export interface Row { key: string; trackId: number }
-export type { LoadedFrom }
+export type { Dynamic, LoadedFrom }
 export type Repeat = 'off' | 'track' | 'album' | 'playlist'
 export type Shuffle = 'off' | 'tracks' | 'albums'
 export type SortColumn =
@@ -43,6 +55,8 @@ export interface Working {
   history: string[]
   loadedFrom: LoadedFrom | null
   savedIds: number[]
+  /** Set while the list is endless. */
+  dynamic: Dynamic | null
 }
 
 export type Action =
@@ -62,6 +76,11 @@ export type Action =
   | { type: 'setCurrent'; key: string | null; back?: boolean }
   | { type: 'markSaved'; loadedFrom: LoadedFrom; trackIds: number[] }
   | { type: 'restore'; snapshot: Working }
+  | { type: 'startDynamic'; playlistId: number; name: string; trackIds: number[] }
+  | { type: 'topUp'; trackIds: number[] }
+  | { type: 'refill'; trackIds: number[] }
+  | { type: 'stopDynamic' }
+  | { type: 'goBack' }
 
 /** A track not loaded yet gives undefined. It counts as playable. */
 export type TrackLookup = (trackId: number) => Track | undefined
@@ -73,6 +92,7 @@ export function emptyWorking(): Working {
   return {
     rows: [], order: [], current: null, place: null, queue: [], stopAfter: null,
     repeat: 'off', shuffle: 'off', history: [], loadedFrom: null, savedIds: [],
+    dynamic: null,
   }
 }
 
@@ -125,6 +145,12 @@ function add(
   })
 }
 
+/** The modes the listener chose: an endless list only borrows them. */
+function ownModes(w: Working): Pick<Working, 'repeat' | 'shuffle'> {
+  const { repeat, shuffle } = w.dynamic?.before ?? w
+  return { repeat, shuffle }
+}
+
 function replace(
   w: Working,
   trackIds: number[],
@@ -135,12 +161,11 @@ function replace(
   const rows = newRows(w.rows, trackIds, random)
   const fresh: Working = {
     ...emptyWorking(),
-    repeat: w.repeat,
-    shuffle: w.shuffle,
+    ...ownModes(w),
     loadedFrom: loadedFrom && { ...loadedFrom },
     savedIds: loadedFrom ? [...trackIds] : [],
   }
-  return withRows(fresh, rows, () => shuffledOrder(rows, null, w.shuffle, info, random))
+  return withRows(fresh, rows, () => shuffledOrder(rows, null, fresh.shuffle, info, random))
 }
 
 function remove(w: Working, keys: string[]): Working {
@@ -199,15 +224,16 @@ function sortValue(track: Track | undefined, by: SortColumn): string | number | 
 
 function sort(w: Working, by: SortColumn, descending: boolean, info: TrackLookup): Working {
   const sign = descending ? -1 : 1
-  const valued = w.rows.map((row) => ({ row, value: sortValue(info(row.trackId), by) }))
+  const from = w.dynamic === null ? 0 : placeAt(w) + 1
+  const valued = w.rows.slice(from).map((row) => ({ row, value: sortValue(info(row.trackId), by) }))
   valued.sort((a, b) => {
     // Rows without a value stay at the end in both directions.
     if (a.value === null || b.value === null) return Number(a.value === null) - Number(b.value === null)
     if (typeof a.value === 'string') return sign * collator.compare(a.value, b.value as string)
     return sign * (a.value - (b.value as number))
   })
-  if (valued.every((entry, i) => entry.row === w.rows[i])) return w
-  return withRows(w, valued.map((entry) => entry.row), () => w.order)
+  if (valued.every((entry, i) => entry.row === w.rows[from + i])) return w
+  return withRows(w, [...w.rows.slice(0, from), ...valued.map((entry) => entry.row)], () => w.order)
 }
 
 function toggleQueue(w: Working, keys: string[]): Working {
@@ -242,13 +268,25 @@ function setCurrent(
   }
   const history = w.current === null || w.current === key ? w.history : remember(w.history, w.current)
   const next: Working = { ...w, current: key, history }
+  if (w.dynamic !== null) {
+    next.queue = w.queue.filter((queued) => queued !== key)
+    // Its row moves, so an earlier turn in the history would lead back to the wrong place.
+    next.history = history.filter((played) => played !== key)
+    next.rows = rowsWhenStarted(w, key, info)
+    next.order = keysOf(next.rows)
+    next.place = key
+    return remove(next, tooOld(next, w.current))
+  }
   if (w.queue.includes(key)) return { ...next, queue: w.queue.filter((queued) => queued !== key) }
   if (playsAfterWrap(w, key, info)) next.order = shuffledOrder(w.rows, key, w.shuffle, info, random)
   next.place = key
   return next
 }
 
-/** Rows come back from the snapshot. What is playing, the modes, and marks used since stay. */
+/**
+ * Rows come back from the snapshot. What is playing, the modes, and marks used since stay.
+ * The modes come from the snapshot too if the step started or ended an endless list.
+ */
 function restore(w: Working, snapshot: Working, info: TrackLookup, random: () => number): Working {
   const known = new Set(keysOf(snapshot.rows))
   const present = new Set(keysOf(w.rows))
@@ -269,26 +307,83 @@ function restore(w: Working, snapshot: Working, info: TrackLookup, random: () =>
     stopAfter = snapshot.stopAfter
   }
   const history = w.history.filter(has)
+  const modes = (w.dynamic === null) === (snapshot.dynamic === null) ? w : snapshot
   // A save made since the snapshot stays.
   const saved = w.loadedFrom !== null && w.loadedFrom.playlistId === snapshot.loadedFrom?.playlistId ? w : snapshot
 
   const restored: Working = {
-    ...w,
     rows: snapshot.rows,
+    order: snapshot.order,
     current,
     place,
+    ...(snapshot.dynamic && catchUp(snapshot, w)),
     queue,
     stopAfter,
+    repeat: modes.repeat,
+    shuffle: modes.shuffle,
     history: history.length ? history : snapshot.history,
     loadedFrom: saved.loadedFrom,
     savedIds: saved.savedIds,
+    dynamic: snapshot.dynamic && recentAfterUndo(snapshot, snapshot.dynamic, w),
   }
-  return withRows(restored, snapshot.rows, () =>
-    snapshot.shuffle === w.shuffle
+  return withRows(restored, restored.rows, () =>
+    snapshot.shuffle === restored.shuffle
       ? snapshot.order
-      : shuffledOrder(snapshot.rows, current, w.shuffle, info, random),
+      : shuffledOrder(snapshot.rows, current, restored.shuffle, info, random),
   )
 }
+
+function startDynamic(
+  w: Working,
+  { playlistId, name, trackIds }: Extract<Action, { type: 'startDynamic' }>,
+  random: () => number,
+): Working {
+  if (trackIds.length === 0) return w
+  const rows = newRows(w.rows, trackIds, random)
+  return {
+    ...emptyWorking(),
+    rows,
+    order: keysOf(rows),
+    repeat: w.repeat === 'track' ? 'track' : 'off',
+    dynamic: { playlistId, name, recent: addRecent([], trackIds), before: w.dynamic ? w.dynamic.before : w },
+  }
+}
+
+/** What the server picked goes to the end, but for what plays or is upcoming by now. */
+function topUp(w: Working, trackIds: number[], random: () => number): Working {
+  if (w.dynamic === null) return w
+  const there = new Set(upcomingIds(w))
+  const picks = [...new Set(trackIds)].filter((id) => !there.has(id))
+  if (picks.length === 0) return w
+  const rows = [...w.rows, ...newRows(w.rows, picks, random)]
+  return {
+    ...w,
+    rows,
+    order: keysOf(rows),
+    dynamic: { ...w.dynamic, recent: addRecent(w.dynamic.recent, picks) },
+  }
+}
+
+/** Without a pick to put in their place, the upcoming rows stay. */
+function refill(w: Working, trackIds: number[], random: () => number): Working {
+  if (w.dynamic === null) return w
+  const upcoming = keysOf(w.rows.slice(placeAt(w) + 1))
+  const without = remove(w, upcoming)
+  const filled = topUp(without, trackIds, random)
+  return filled === without ? w : filled
+}
+
+function stopDynamic(w: Working, info: TrackLookup, random: () => number): Working {
+  if (w.dynamic === null) return w
+  const next: Working = { ...w, ...ownModes(w), dynamic: null }
+  // Only what is upcoming is shuffled: the others have just been heard.
+  const at = Math.max(0, placeAt(w))
+  return withRows(next, w.rows, () => [
+    ...keysOf(w.rows.slice(0, at)),
+    ...shuffledOrder(w.rows.slice(at), w.place, next.shuffle, info, random),
+  ])
+}
+
 
 /** Returns a new state, or `w` itself when the action changes nothing. Never changes `w`. */
 export function apply(w: Working, a: Action, info: TrackLookup, random: () => number): Working {
@@ -308,9 +403,9 @@ export function apply(w: Working, a: Action, info: TrackLookup, random: () => nu
     case 'sort':
       return sort(w, a.by, a.descending, info)
     case 'clear':
-      return w.rows.length === 0 && w.loadedFrom === null
+      return w.rows.length === 0 && w.loadedFrom === null && w.dynamic === null
         ? w
-        : { ...emptyWorking(), repeat: w.repeat, shuffle: w.shuffle }
+        : { ...emptyWorking(), ...ownModes(w) }
     case 'toggleQueue':
       return toggleQueue(w, a.keys)
     case 'setStopAfter':
@@ -319,9 +414,11 @@ export function apply(w: Working, a: Action, info: TrackLookup, random: () => nu
     case 'useStopAfter':
       return w.stopAfter !== null && w.stopAfter === w.current ? { ...w, stopAfter: null } : w
     case 'setRepeat':
-      return a.repeat === w.repeat ? w : { ...w, repeat: a.repeat }
+      if (a.repeat === w.repeat) return w
+      if (w.dynamic !== null && a.repeat !== 'off' && a.repeat !== 'track') return w
+      return { ...w, repeat: a.repeat }
     case 'setShuffle': {
-      if (a.shuffle === w.shuffle) return w
+      if (a.shuffle === w.shuffle || w.dynamic !== null) return w
       if (a.shuffle === 'off') return { ...w, shuffle: a.shuffle, order: keysOf(w.rows) }
       const order = shuffledOrder(w.rows, w.current, a.shuffle, info, random)
       return { ...w, shuffle: a.shuffle, order, place: w.current }
@@ -329,8 +426,20 @@ export function apply(w: Working, a: Action, info: TrackLookup, random: () => nu
     case 'setCurrent':
       return setCurrent(w, a.key, a.back ?? false, info, random)
     case 'markSaved':
+      // Save as makes another playlist of the songs, and the endless list goes on.
+      if (w.dynamic !== null) return w
       return { ...w, loadedFrom: { ...a.loadedFrom }, savedIds: [...a.trackIds] }
     case 'restore':
       return restore(w, a.snapshot, info, random)
+    case 'startDynamic':
+      return startDynamic(w, a, random)
+    case 'topUp':
+      return topUp(w, a.trackIds, random)
+    case 'refill':
+      return refill(w, a.trackIds, random)
+    case 'stopDynamic':
+      return stopDynamic(w, info, random)
+    case 'goBack':
+      return w.dynamic?.before ?? w
   }
 }
