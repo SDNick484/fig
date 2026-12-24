@@ -105,6 +105,32 @@ the LXC host**.
 Docker inside an unprivileged LXC container also needs nesting turned on. On
 Proxmox: `pct set <id> -features nesting=1,keyctl=1`, then restart it.
 
+**Memory limits.** Docker in an LXC container often cannot set them. fig then
+does not start, and `docker compose up` ends with
+`openat2 /sys/fs/cgroup/docker/.../memory.max: no such file or directory`. Leave
+the limits out with a file of your own, in the `deploy` folder:
+
+```sh
+vim compose.override.yaml
+```
+
+```yaml
+services:
+  fig:
+    mem_limit: !reset null
+  fig-mcp:
+    mem_limit: !reset null
+```
+
+```sh
+docker compose config | grep mem_limit      # nothing
+docker compose up -d --wait
+```
+
+Compose reads this file by itself, and git does not track it, so it stays when
+you update. fig can then use as much memory as the LXC container has. The other
+protections stay. Docker's warning about swap limits needs nothing.
+
 ## 4. Settings and start
 
 ```sh

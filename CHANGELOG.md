@@ -70,3 +70,5 @@ One line per change, added at the end of this file. The oldest release comes fir
 - MCP service container: `fig-mcp`, off unless the compose profile `mcp` is on, released with the same version as fig, and a [guide](docs/mcp.md) to setting it up behind Cloudflare Access.
 
 ## Unreleased
+
+- Install guide: what to do when Docker in an LXC container cannot set memory limits.
