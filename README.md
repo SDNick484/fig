@@ -107,3 +107,4 @@ One line per feature, added at the end of this table.
 | Playlist moodbars | Each row of the playlist shows its song's moodbar, which appears by itself once the server has built it |
 | Home screen app | fig has an icon and a name of its own on the home screen of a phone or a tablet, and can open without the browser's bars. See [docs/home-screen.md](docs/home-screen.md) |
 | Sleep timer | The music stops by itself after 15 to 60 minutes, once the song that plays has ended, or at the end of this song. On a phone, the button is under the playlist |
+| Radio lab | A page at `/lab/radio` that tests what a device does with a live stream while locked, before internet radio is built. See [docs/radio-lab.md](docs/radio-lab.md) |
