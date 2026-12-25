@@ -30,9 +30,12 @@ export interface MenuProps {
   class?: string
 }
 
+/** The least room between a menu and the side of the screen. */
+const EDGE_PX = 4
+
 /** Where to put the menu: below the button, or above it when there is no room. */
 function place(button: DOMRect, items: number): JSX.CSSProperties {
-  const right = `${Math.max(4, window.innerWidth - button.right)}px`
+  const right = `${Math.max(EDGE_PX, window.innerWidth - button.right)}px`
   const below = window.innerHeight - button.bottom
   if (below < items * 40 + 16 && button.top > below) {
     return { right, bottom: `${window.innerHeight - button.top}px`, maxHeight: `${button.top - 4}px` }
@@ -54,7 +57,12 @@ export function Menu(props: MenuProps) {
     Array.from(menu.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
 
   useLayoutEffect(() => {
-    if (open) enabled()[0]?.focus()
+    if (!open) return
+    enabled()[0]?.focus()
+    // It ends where the button ends, and is wider than the room left of a button on the left.
+    if (menu.current!.getBoundingClientRect().left < EDGE_PX) {
+      setPosition((at) => at && { ...at, left: `${EDGE_PX}px`, right: 'auto' })
+    }
   }, [open])
 
   const close = () => {

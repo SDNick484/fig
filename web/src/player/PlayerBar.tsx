@@ -7,6 +7,7 @@ import { useLate } from '../profiles/parts'
 import { ProfileSwitch } from '../slots/ProfileSwitch'
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, RefreshIcon, VolumeIcon } from '../ui/icons'
 import { PlayModes } from './PlayModes'
+import { SleepLeft } from './SleepTimer'
 import { player } from './store'
 import { canSetVolume, volume } from './volume'
 import './PlayerBar.css'
@@ -103,7 +104,17 @@ export function PlayerBar() {
       <div class="fig-player-seek">
         <div class="fig-player-about">
           <Song />
-          <Progress />
+          {phone ? (
+            <span class="fig-sleep-line">
+              <Progress />
+              <SleepLeft />
+            </span>
+          ) : (
+            <>
+              <SleepLeft />
+              <Progress />
+            </>
+          )}
         </div>
         <Seek />
       </div>

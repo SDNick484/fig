@@ -5,6 +5,15 @@ from pathlib import Path
 from starlette.responses import FileResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+# The icons and the manifest, by suffix. A missing one is not a page of the app.
+HOME_SCREEN = {
+    ".ico": None,
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    # Not every system's list of types knows this one.
+    ".webmanifest": "application/manifest+json",
+}
+
 
 class Frontend:
     def __init__(self, web_dir: Path | None, not_found: ASGIApp) -> None:
@@ -27,9 +36,14 @@ class Frontend:
                 continue
             if found:
                 # Files whose names stay the same from one build to the next.
-                stable = file.suffix == ".html" or file == root / "theme.js"
+                # The build's own files are in assets/, and named after their content.
+                icon = file.parent == root and file.suffix in HOME_SCREEN
+                stable = icon or file.suffix == ".html" or file == root / "theme.js"
                 headers = {"Cache-Control": "no-cache"} if stable else None
-                return FileResponse(file, headers=headers)
+                media_type = HOME_SCREEN.get(file.suffix)
+                return FileResponse(file, headers=headers, media_type=media_type)
+        if Path(path).suffix in HOME_SCREEN:
+            return None
         # Always revalidate the page, so a new build is picked up.
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
 

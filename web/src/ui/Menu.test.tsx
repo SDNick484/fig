@@ -112,3 +112,16 @@ test('stars in the menu rate, and a tap on them closes it', async () => {
   await vi.waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
   expect(button).toHaveFocus()
 })
+
+test('a menu that would leave the screen on the left starts at its edge', async () => {
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+  for (const [left, expected] of [[-168, { left: '4px', right: 'auto' }], [20, { left: '', right: '900px' }]] as const) {
+    rect.mockReturnValue({ left, right: window.innerWidth - 900, top: 0, bottom: 40 } as DOMRect)
+    const { unmount } = render(<Menu label="Shuffle" items={[{ label: 'Songs', onSelect: () => {} }]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
+    const { style } = screen.getByRole('menu')
+    expect({ left: style.left, right: style.right }).toEqual(expected)
+    unmount()
+  }
+  rect.mockRestore()
+})

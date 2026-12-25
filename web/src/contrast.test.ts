@@ -138,15 +138,25 @@ function files(folder: string): string[] {
     .map((entry) => relative(process.cwd(), join(entry.parentPath, entry.name)))
 }
 
-// theme.css holds the colors. Profile colors and the moodbar styles are the two exceptions.
-const ALLOWED = ['src/theme.css', 'src/profiles/colors.ts', 'src/settings/MoodbarPreview.tsx']
+// theme.css holds the colors. Profile colors and the moodbar styles are exceptions, and so are the
+// icon and the manifest, which the system reads without the page's styles.
+const ALLOWED = [
+  'src/theme.css',
+  'src/profiles/colors.ts',
+  'src/settings/MoodbarPreview.tsx',
+  'public/icon.svg',
+  'public/manifest.webmanifest',
+]
 const COLOR =
   /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:rgba?|hsla?|hwb|oklch|oklab)\(|(?:color|background|border|outline|shadow|fill|stroke)[\w-]*(?<!:):(?!:)[^;{}]*\b(?:white|black|red|green|blue|gr[ae]y|yellow|orange|purple)\b/i
 
 test('a color value is written nowhere else', () => {
   const checked = ['index.html', ...files('public'), ...files('src')].filter(
     // Tests and their helpers make up colors to work with.
-    (path) => !ALLOWED.includes(path) && !/(\.test\.tsx?|\/test[A-Z]\w*\.tsx?)$/.test(path),
+    (path) =>
+      !ALLOWED.includes(path) &&
+      !path.endsWith('.png') && // Not text: its bytes can look like anything.
+      !/(\.test\.tsx?|\/test[A-Z]\w*\.tsx?)$/.test(path),
   )
   expect(checked).toContain('src/player/PlayerBar.css')
   for (const path of checked) {
