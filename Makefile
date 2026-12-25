@@ -59,15 +59,9 @@ mypy-mcp:
 pytest-mcp:
 	cd mcp && $(MCP_PY) -m pytest -q -n $(PYTEST_WORKERS)
 
-# The files that mcp/shared.lock covers are still those of the pinned commit. It exits with 1 when
-# one differs, which fails at once, and with 2 when it could not tell. GitHub sometimes answers that
-# it is busy, so that is tried again, up to three times.
+# The files that mcp/shared.lock covers are still those of the pinned commit.
 shared-mcp:
-	@cd mcp && for wait in 5 15 30 0; do \
-		status=0; $(MCP_PY) scripts/sync_shared.py --check || status=$$?; \
-		if [ $$status -ne 2 ] || [ $$wait -eq 0 ]; then exit $$status; fi; \
-		echo "Not checked. Trying again in $$wait seconds."; sleep $$wait; \
-	done
+	@cd mcp && ../scripts/check_shared.sh $(MCP_PY)
 
 # The whole app in Chromium and WebKit. Not part of `check`, which needs no browser.
 # `make smoke SMOKE_ARGS="--project='chromium*'"` runs only some of it.
