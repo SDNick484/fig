@@ -25,7 +25,7 @@ const isReason = (value: unknown): value is Reason => {
   const named = NAMED.some((kind) => kind === value.kind)
   return named ? typeof value.name === 'string' : UNNAMED.some((kind) => kind === value.kind)
 }
-const isWhy = (value: unknown): value is Reason[] =>
+export const isWhy = (value: unknown): value is Reason[] =>
   Array.isArray(value) && value.length > 0 && value.length <= 2 && value.every(isReason)
 const isLoadedFrom = (value: unknown): value is LoadedFrom =>
   isObject(value) &&

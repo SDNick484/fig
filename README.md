@@ -101,3 +101,4 @@ One line per feature, added at the end of this table.
 | Rate in the playlist | Tap a star in a row's Rating column, or the stars in its three-dot menu, which is the way on a phone |
 | Gapless playback | On a computer, a song starts right where the one before it ends. A phone or tablet still has a short gap |
 | Install without Docker | On an Alpine host with ha-deploy, fig runs as an OpenRC service and updates itself after each green merge. See [docs/ha-deploy.md](docs/ha-deploy.md) |
+| Similar songs | From the playlist's three-dot menu, add 15 songs from your library that go with the list, or keep playing similar ones endlessly. Each picked song can say why it was picked |

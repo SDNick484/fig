@@ -25,10 +25,10 @@ const GAP = 8
  * Where a message ends on the phone, whose screen has controls across its whole bottom: above
  * everything marked `data-below-toast` that is in view. Null where the style sheet decides.
  */
-function usePhoneTop(shown: boolean): number | null {
+function usePhoneTop(shown: object | null): number | null {
   const [top, setTop] = useState<number | null>(null)
   const pane = visiblePane.value
-  const active = shown && layoutKind.value === 'phone'
+  const active = shown !== null && layoutKind.value === 'phone'
 
   useLayoutEffect(() => {
     if (!active) return
@@ -47,7 +47,8 @@ function usePhoneTop(shown: boolean): number | null {
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', place)
     }
-  }, [active, pane])
+    // A new message may come together with something new below it.
+  }, [active, pane, shown])
 
   return active ? top : null
 }
@@ -55,7 +56,7 @@ function usePhoneTop(shown: boolean): number | null {
 /** Rendered once, by App. */
 export function Toaster() {
   const shown = toast.value
-  const top = usePhoneTop(shown !== null)
+  const top = usePhoneTop(shown)
   useEffect(() => {
     if (!shown) return
     // Longer when there is something to reach for.

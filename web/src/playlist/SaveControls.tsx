@@ -48,9 +48,11 @@ interface SaveControlsProps {
   narrow: boolean
   /** The filter and the sort menu, between the name and the buttons. */
   children?: ComponentChildren
+  /** The menu of the playlist, after the buttons. */
+  menu?: ComponentChildren
 }
 
-export function SaveControls({ onClear, narrow, children }: SaveControlsProps) {
+export function SaveControls({ onClear, narrow, children, menu }: SaveControlsProps) {
   const working = player.working.value
   const { loadedFrom } = working
   const [question, setQuestion] = useState<Question | null>(null)
@@ -167,6 +169,7 @@ export function SaveControls({ onClear, narrow, children }: SaveControlsProps) {
         <button type="button" class="fig-button" disabled={nothing && !endless} onClick={onClear}>
           Clear
         </button>
+        {menu}
       </header>
       {question?.kind === 'name' && (
         <form

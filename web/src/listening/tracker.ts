@@ -76,17 +76,18 @@ export class ListenTracker {
     this.listen = null
   }
 
-  /** The listener moved on from this position before the end. */
-  leave(positionMs: number): void {
+  /** The listener moved on from this position before the end. True if it counts as a play even so. */
+  leave(positionMs: number): boolean {
     const listen = this.listen
-    if (!listen) return
+    if (!listen) return false
     this.tick(positionMs, false)
     this.listen = null
     const { lengthMs, heardMs, counted } = listen
-    if (counted || !lengthMs || !Number.isFinite(positionMs)) return
+    if (counted || !lengthMs || !Number.isFinite(positionMs)) return counted
     if (heardMs > SKIP_MARGIN_MS && lengthMs - positionMs > SKIP_MARGIN_MS) {
       this.emit(listen, 'skip', Math.min(1, Math.max(0, positionMs / lengthMs)))
     }
+    return false
   }
 
   private advance(listen: Listen, positionMs: number, playing: boolean): void {

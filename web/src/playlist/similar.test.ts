@@ -227,6 +227,37 @@ describe('add similar songs', () => {
   })
 })
 
+describe('a skip', () => {
+  const endless = () => run(play(list(1, 2), 1), similarTo([20, 21]))
+  const skip = (w: Working, ...ids: number[]) =>
+    ids.reduce((state, trackId) => run(state, { type: 'skip', trackId }), w)
+
+  test('is noted once for each song that the list added', () => {
+    const w = run(endless(), { type: 'topUp', picks: picks([22]) })
+    const after = skip(w, 20, 22, 20)
+    check(after)
+    expect(after).toEqual({ ...w, dynamic: { ...w.dynamic, similar: { seeds: [1, 2], skipped: [22, 20] } } })
+    expect(skip(after, 20)).toBe(after)
+  })
+
+  test('of any other song, or in another kind of list, changes nothing', () => {
+    // A starting song, one that is not here, one added once, and one added by hand as well.
+    const w = run(endless(), { type: 'addSimilar', picks: picks([30]) }, { type: 'append', trackIds: [20] })
+    for (const id of [1, 99, 30, 20]) expect(skip(w, id)).toBe(w)
+    const normal = list(1, 2)
+    const smart = run(normal, { type: 'startDynamic', playlistId: 3, name: 'Any', trackIds: [30] })
+    expect([skip(normal, 1), skip(smart, 30)]).toEqual([normal, smart])
+  })
+
+  test('undo keeps it, and the 1,000 latest are kept', () => {
+    const w = endless()
+    expect(undone(skip(run(w, { type: 'append', trackIds: [50] }), 20), w)).toEqual(skip(w, 20))
+    const many = run(w, { type: 'topUp', picks: picks(range(100, 1090)) }, { type: 'topUp', picks: picks(range(1091, 1097)) })
+    const all = [20, 21, ...range(100, 1097)]
+    expect(skip(many, ...all).dynamic!.similar!.skipped).toEqual(all.slice(-1000))
+  })
+})
+
 test('the reasons move with their row, and leave with it', () => {
   const reasons = (w: Working) => w.rows.map((row) => row.why?.[0]?.kind ?? null)
   let w = run(play(list(1, 2), 1), similarTo([20], [{ kind: 'years' }]))

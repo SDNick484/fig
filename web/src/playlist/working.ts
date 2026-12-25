@@ -23,6 +23,7 @@
 //   { type: 'addSimilar', picks }               add rows that fig picked at the end, once
 //   { type: 'topUp', picks }                    the endless list adds rows at the end
 //   { type: 'refill', picks, keep? }            the endless list has other rows in place of the upcoming ones, but for `keep`
+//   { type: 'skip', trackId }                   the listener skipped a song: a list of similar songs notes it if it added it
 //   { type: 'stopDynamic' }                     keep the rows as a normal playlist
 //   { type: 'goBack' }                          bring back the playlist the endless list replaced
 //
@@ -95,6 +96,7 @@ export type Action =
   | { type: 'addSimilar'; picks: Pick[] }
   | { type: 'topUp'; picks: Pick[] }
   | { type: 'refill'; picks: Pick[]; keep?: string }
+  | { type: 'skip'; trackId: number }
   | { type: 'stopDynamic' }
   | { type: 'goBack' }
 
@@ -506,6 +508,14 @@ function refill(w: Working, picks: Pick[], keep: string | undefined, random: () 
   return filled === without ? w : filled
 }
 
+/** Only for a song that the list has added by itself, and that nobody added by hand as well. */
+function skip(w: Working, trackId: number): Working {
+  const similar = w.dynamic?.similar
+  if (!similar || !w.dynamic!.recent.includes(trackId) || similar.seeds.includes(trackId)) return w
+  if (similar.skipped.at(-1) === trackId) return w
+  return { ...w, dynamic: { ...w.dynamic!, similar: { ...similar, skipped: addRecent(similar.skipped, [trackId]) } } }
+}
+
 function stopDynamic(w: Working, info: TrackLookup, random: () => number): Working {
   if (w.dynamic === null) return w
   const next: Working = { ...w, ...ownModes(w), dynamic: null }
@@ -574,6 +584,8 @@ export function apply(w: Working, a: Action, info: TrackLookup, random: () => nu
       return topUp(w, a.picks, random)
     case 'refill':
       return refill(w, a.picks, a.keep, random)
+    case 'skip':
+      return skip(w, a.trackId)
     case 'stopDynamic':
       return stopDynamic(w, info, random)
     case 'goBack':
