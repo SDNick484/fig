@@ -1,18 +1,24 @@
 """Picks come in under 300 ms with 15,000 tracks and 100 starting songs."""
 
+import json
 import random
+from dataclasses import replace
 from functools import partial
 
 import numpy as np
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from fig.providers.listenbrainz_artists import PROVIDER
+from fig.similar.artists import queries, switch
 from tests.factories import make_profile, make_track
 from tests.timing import quick
 
 
 def test_next_is_quick(client: TestClient) -> None:
     dice = random.Random(1)
-    with client.app.state.db.write() as conn:  # type: ignore[attr-defined]
+    app: FastAPI = client.app  # type: ignore[assignment]
+    with app.state.db.write() as conn:
         profile = make_profile(conn)
         tracks = [
             make_track(
@@ -59,4 +65,21 @@ def test_next_is_quick(client: TestClient) -> None:
     call = partial(client.post, "/api/similar/next", json=ask, headers=headers)
     reply = quick(call, 0.3, "similar songs")
     assert reply.status_code == 200, reply.text
+    assert len(reply.json()["trackIds"]) == 15
+
+    # And with 100 similar artists for each starting one.
+    app.state.settings = replace(app.state.settings, providers_enabled=True)
+    with app.state.db.write() as conn:
+        switch(conn, True)
+        for query in queries(conn, [f"band {n}" for n in range(1500)]).values():
+            near = [(f"Bänd {dice.randrange(1500)}", 1 - n / 100) for n in range(100)]
+            fields = json.dumps(
+                {"type": "SimilarPayload", "version": 1, "fields": {"artists": near}}
+            )
+            conn.execute(
+                "INSERT INTO provider_cache VALUES (?, ?, 1, ?, NULL)",
+                (PROVIDER.name, PROVIDER.cache_key(query), fields),
+            )
+    reply = quick(call, 0.3, "similar songs with similar artists")
+    assert reply.json()["artists"] == "on"
     assert len(reply.json()["trackIds"]) == 15

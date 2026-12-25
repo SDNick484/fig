@@ -12,6 +12,7 @@ https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting
 import json
 import re
 import unicodedata
+from collections.abc import Sequence
 from typing import Any
 
 from fig.context_music import VARIOUS_ARTISTS
@@ -65,18 +66,41 @@ def _credits(group: dict[str, Any]) -> set[str]:
     }
 
 
+def search_groups(http: ProviderHttp, albums: Sequence[str], artist: str) -> list[dict[str, Any]]:
+    """What MusicBrainz finds for any of `albums` by `artist`, near misses among it."""
+    titles = " OR ".join(f"releasegroup:{_phrase(album)}" for album in albums)
+    if len(albums) > 1:
+        titles = f"({titles})"
+    response = http.get(
+        _SEARCH,
+        {
+            "query": f"{titles} AND artist:{_phrase(artist)}",
+            "fmt": "json",
+            "limit": _MOST_RESULTS,
+        },
+    )
+    response.raise_for_status()
+    groups: list[dict[str, Any]] = response.json()["release-groups"]
+    return groups
+
+
+def exact_matches(groups: list[dict[str, Any]], album: str, artist: str) -> list[dict[str, Any]]:
+    """Those of the release groups with this title and this artist."""
+    wanted_album, wanted_artist = _normal(album), _normal(artist)
+    return [
+        group
+        for group in groups
+        if _normal(group["title"]) == wanted_album and wanted_artist in _credits(group)
+    ]
+
+
 def _best_match(groups: list[dict[str, Any]], album: str, artist: str) -> str | None:
     """The ID of the one release group with this title and artist, or None.
 
     A plain album is better than a single, an EP, a compilation, or a live album of
     the same name. Two that are equally good are no answer.
     """
-    wanted_album, wanted_artist = _normal(album), _normal(artist)
-    matches = [
-        group
-        for group in groups
-        if _normal(group["title"]) == wanted_album and wanted_artist in _credits(group)
-    ]
+    matches = exact_matches(groups, album, artist)
     albums = [
         group
         for group in matches
@@ -131,16 +155,7 @@ class CoverArtArchive:
         return NotFound()
 
     def _search(self, http: ProviderHttp, album: str, artist: str) -> str | None:
-        response = http.get(
-            _SEARCH,
-            {
-                "query": f"releasegroup:{_phrase(album)} AND artist:{_phrase(artist)}",
-                "fmt": "json",
-                "limit": _MOST_RESULTS,
-            },
-        )
-        response.raise_for_status()
-        found = _best_match(response.json()["release-groups"], album, artist)
+        found = _best_match(search_groups(http, [album], artist), album, artist)
         return found if found is not None and _ID.fullmatch(found) else None
 
 

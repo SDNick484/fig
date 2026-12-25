@@ -1,9 +1,9 @@
-"""The interface that lyrics, wiki, and cover providers share.
+"""The interface that lyrics, wiki, cover, and similar artist providers share.
 
 A provider is an instance with `name`, `kind`, `min_interval`, `cache_key(q)`, and
 `fetch(q, http)`, listed in fig.providers.registry. The kinds are "lyrics" (answers
-LyricsPayload), "wiki" (WikiPayload), and "cover" (CoverPayload). Registry order is
-the order in which providers of a kind are asked.
+LyricsPayload), "wiki" (WikiPayload), "cover" (CoverPayload), and "similar"
+(SimilarPayload). Registry order is the order in which providers of a kind are asked.
 
 The wiki sub-kind is `TrackQuery.about` ("artist", "album", or "title"), not three
 kinds, so that one provider instance serves all three. The service sets
@@ -54,6 +54,8 @@ class TrackQuery:
     mb_release_id: str = ""
     mb_release_group_id: str = ""
     mb_recording_id: str = ""
+    # Similar artists only: more albums of `artist`, which tell it from others of its name.
+    other_albums: tuple[str, ...] = ()
     about: About | None = None  # wiki only
     language: str = "en"
 
@@ -120,6 +122,17 @@ class CoverPayload:
 
     data: bytes
     source: str
+
+
+@dataclass(frozen=True, slots=True)
+class SimilarPayload:
+    VERSION: ClassVar[int] = 1
+    artists: list[tuple[str, float]]  # name, and how similar from 0 to 1, the best first
+
+    def __post_init__(self) -> None:
+        # The cache has lists in place of the pairs. Anything else raises here.
+        pairs = [(str(name), float(value)) for name, value in self.artists]
+        object.__setattr__(self, "artists", pairs)
 
 
 @dataclass(frozen=True, slots=True)

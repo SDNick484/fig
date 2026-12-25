@@ -82,3 +82,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Moodbars: each one is summed up in 16 numbers, to compare songs by their colors. Those built before are filled in after the next library scan, without reading the music.
 - Similar songs API: `POST /api/similar/next` picks songs from the library that go with the songs of a playlist, by artist, genre, years, saved playlists, plays, and moodbar, and says why.
 - Similar songs, the playlist's side: a list can go on endlessly with songs like its own, or take a few once, and each picked song keeps the reasons for it. Pure functions for the player; the menu follows.
+- Similar artists: with `PUT /api/similar/settings`, similar songs also use which artists the same people listen to, from ListenBrainz. It is off at first, holds for the whole house, and sends artist names, album titles, and MusicBrainz IDs, and nothing about who listens. The switch in Settings follows.

@@ -7,7 +7,7 @@ inside a Database.write() block.
 
 import sqlite3
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -63,6 +63,19 @@ class JobQueue:
                 " ON CONFLICT (kind, key) DO UPDATE SET"
                 " priority = max(priority, excluded.priority), again = (state = 'running')",
                 (kind, key, priority),
+            )
+        self.on_add()
+
+    def add_new(self, kind: str, keys: Iterable[str], priority: int = 0) -> None:
+        """Ask for jobs that are not there yet, in one transaction.
+
+        Unlike add(), it leaves one that runs or that failed for good as it is.
+        """
+        with self.db.write() as conn:
+            conn.executemany(
+                "INSERT INTO jobs (kind, key, priority) VALUES (?, ?, ?)"
+                " ON CONFLICT (kind, key) DO NOTHING",
+                [(kind, key, priority) for key in keys],
             )
         self.on_add()
 
