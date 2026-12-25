@@ -104,3 +104,4 @@ One line per feature, added at the end of this table.
 | Install without Docker | On an Alpine host with ha-deploy, fig runs as an OpenRC service and updates itself after each green merge. See [docs/ha-deploy.md](docs/ha-deploy.md) |
 | Similar songs | From the playlist's three-dot menu, add 15 songs from your library that go with the list, or keep playing similar ones endlessly. Each picked song can say why it was picked |
 | Similar artists | A switch in Settings, off at first, for the whole house, lets similar songs use which artists the same people listen to. See [what is sent](docs/listenbrainz.md#similar-artists) |
+| Playlist moodbars | Each row of the playlist shows its song's moodbar, which appears by itself once the server has built it |
