@@ -57,29 +57,39 @@ export function freeze<T>(value: T): T {
   return value
 }
 
-/** What holds for every state, whatever has been done to it. */
+const same = <T>(a: T[], b: T[]): boolean => a.length === b.length && a.every((item, i) => item === b[i])
+const once = <T>(items: T[]): boolean => new Set(items).size === items.length
+
+/**
+ * What holds for every state, whatever has been done to it. There is one expect for all of it,
+ * because this runs thousands of times, and each expect takes a while.
+ */
 export function check(w: Working): void {
   const keys = w.rows.map((r) => r.key)
   const known = new Set(keys)
-  expect(known.size).toBe(keys.length)
-  expect([...w.order].sort()).toEqual([...keys].sort())
-  if (w.shuffle === 'off') expect(w.order).toEqual(keys)
-  for (const key of [...w.queue, ...w.history, w.stopAfter, w.current, w.place]) {
-    if (key !== null) expect(known.has(key)).toBe(true)
+  const marks = [...w.queue, ...w.history, w.stopAfter, w.current, w.place]
+  const rules: Record<string, boolean> = {
+    'each key is there once': once(keys),
+    'the order has the keys of the rows': same([...w.order].sort(), [...keys].sort()),
+    'without shuffle, the order is that of the rows': w.shuffle !== 'off' || same(w.order, keys),
+    'every mark is on a row': marks.every((key) => key === null || known.has(key)),
+    'a row is queued once': once(w.queue),
   }
-  expect(new Set(w.queue).size).toBe(w.queue.length)
   if (w.dynamic !== null) {
-    expect([w.shuffle, w.loadedFrom, w.savedIds]).toEqual(['off', null, []])
-    expect(['off', 'track']).toContain(w.repeat)
-    if (w.current !== null) expect(w.place).toBe(w.current)
-    expect(w.dynamic.recent.length).toBeLessThanOrEqual(KEEP_RECENT)
-    expect(w.dynamic.before?.dynamic ?? null).toBeNull()
-    const { playlistId, similar } = w.dynamic
-    expect(playlistId === null).toBe(similar !== null)
-    if (similar !== null) {
-      expect(similar.seeds.length).toBeGreaterThan(0)
-      expect(similar.seeds.length).toBeLessThanOrEqual(MOST_SEEDS)
-      for (const ids of [similar.seeds, similar.skipped]) expect(new Set(ids).size).toBe(ids.length)
-    }
+    const { playlistId, similar, recent, before } = w.dynamic
+    Object.assign(rules, {
+      'an endless list has no shuffle': w.shuffle === 'off',
+      'an endless list is not a saved one': w.loadedFrom === null && w.savedIds.length === 0,
+      'an endless list repeats a track or nothing': w.repeat === 'off' || w.repeat === 'track',
+      'the place is the current row': w.current === null || w.place === w.current,
+      'recent songs have a limit': recent.length <= KEEP_RECENT,
+      'what was replaced is not endless': (before?.dynamic ?? null) === null,
+      'it is a smart playlist or similar songs': (playlistId === null) === (similar !== null),
+      'there are starting songs, up to a limit':
+        similar === null || (similar.seeds.length > 0 && similar.seeds.length <= MOST_SEEDS),
+      'each starting song is there once': similar === null || once(similar.seeds),
+      'each skipped song is there once': similar === null || once(similar.skipped),
+    })
   }
+  expect(Object.keys(rules).filter((rule) => !rules[rule])).toEqual([])
 }

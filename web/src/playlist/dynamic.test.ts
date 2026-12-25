@@ -521,8 +521,17 @@ test.each(RUNS)('2,000 songs with edits by hand ($kind, seed $seed)', ({ start, 
   const ask = (count: number, upcoming: number[], recent: number[]): number[] => {
     const out = new Set(upcoming)
     const heard = new Set(recent)
-    const left = matches.filter((id) => !out.has(id) && !heard.has(id))
-    return left.concat(recent.filter((id) => !out.has(id) && id <= 1100)).slice(0, count)
+    const found: number[] = []
+    // It stops at the last one it needs: this is asked thousands of times.
+    const take = (ids: number[], fits: (id: number) => boolean) => {
+      for (const id of ids) {
+        if (found.length >= count) return
+        if (!out.has(id) && fits(id)) found.push(id)
+      }
+    }
+    take(matches, (id) => !heard.has(id))
+    take(recent, (id) => id <= 1100)
+    return found
   }
   /** Every row the list has added and not taken back, in order. */
   let added: { key: string; trackId: number }[] = []
@@ -543,7 +552,7 @@ test.each(RUNS)('2,000 songs with edits by hand ($kind, seed $seed)', ({ start, 
     step({ type: action, picks: picks(ask(count, upcoming, w.dynamic!.recent), [{ kind: 'years' }]) })
     const fresh = w.rows.filter((row) => !known.has(row.key))
     expect(fresh).toHaveLength(count)
-    for (const row of fresh) expect(last.has(row.trackId)).toBe(false)
+    expect(fresh.filter((row) => last.has(row.trackId))).toEqual([])
     added.push(...fresh)
     for (const row of fresh) reasoned.add(row.key)
   }
