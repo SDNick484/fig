@@ -78,3 +78,5 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Smart playlist editor: opening it no longer takes the focus from a field that is touched at once, which on a slow device could lose what was typed.
 
 ## Unreleased
+
+- Moodbars: each one is summed up in 16 numbers, to compare songs by their colors. Those built before are filled in after the next library scan, without reading the music.

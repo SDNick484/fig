@@ -61,13 +61,24 @@ def run_moodbar(ctx: JobContext, key: str) -> None:
     store.put(ctx.db, track_id, stored.content_key, data)
 
 
+def _fill_features(ctx: JobContext) -> None:
+    """For moodbars built before there were features. No music is read."""
+    after = 0
+    while (last := store.fill_features(ctx.db, after)) is not None:
+        after = last
+        ctx.yield_to_foreground()
+
+
 def run_backfill(ctx: JobContext, key: str) -> None:
-    """Add jobs for up to BATCH untried tracks, and itself again while more remain.
+    """Fill in the features that stored moodbars lack, then add jobs for untried tracks.
+
+    Jobs are added for up to BATCH tracks, and for itself again while more remain.
 
     At the same priority the queue is first in, first out, so it runs again only
     after the jobs that it added. A track whose build failed has been tried, and
     is left alone until its file changes.
     """
+    _fill_features(ctx)
     if not _available(ctx.settings.music_dir):
         raise RetryLater(AWAY_SECONDS)
     with ctx.db.read() as conn:

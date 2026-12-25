@@ -14,6 +14,7 @@ from fig.jobs import registry
 from fig.jobs.queue import JobQueue
 from fig.jobs.worker import JobContext, _run_job
 from fig.moodbar import job, store
+from fig.moodbar.features import features
 from tests.factories import make_track
 
 NOON = "Alex Band/First Light/02 Noon.flac"
@@ -381,3 +382,98 @@ def test_backfill_takes_a_changed_file_again(
     change(db, bad, content_key="new-bad")
     queue.add("moodbar_backfill", "")
     assert work(queue, settings) == ["moodbar_backfill", "moodbar", "moodbar"]
+
+
+def stored_features(db: Database, track_id: int) -> bytes | None:
+    with db.read() as conn:
+        row = conn.execute(
+            "SELECT features FROM moodbars WHERE track_id = ?", (track_id,)
+        ).fetchone()
+    return None if row is None else row["features"]
+
+
+def test_a_build_stores_the_features_and_a_changed_file_clears_them(
+    db: Database, settings: Settings, library: Path, queue: JobQueue
+) -> None:
+    track = add_track(db, settings, library)
+    queue.add("moodbar", str(track))
+    work(queue, settings)
+    assert stored_features(db, track) == features(stored(db, track) or b"")
+    assert len(stored_features(db, track) or b"") == 64
+
+    change(db, track, content_key="another")
+    store.begin(db, track, "another")  # the rebuild of the changed file starts
+    assert (stored(db, track), stored_features(db, track)) == (None, None)
+
+
+def test_the_features_are_stored_in_the_same_write_as_the_data(db: Database) -> None:
+    with db.write() as conn:
+        track = make_track(conn)
+        conn.execute(
+            "CREATE TRIGGER together AFTER UPDATE OF data ON moodbars"
+            " WHEN new.data IS NOT NULL AND new.features IS NULL"
+            " BEGIN SELECT RAISE(ABORT, 'data without features'); END"
+        )
+    store.begin(db, track, "key")
+    store.put(db, track, "key", SIDECAR)
+    assert stored_features(db, track) == features(SIDECAR)
+
+
+def test_backfill_fills_features_500_at_a_time_without_the_music(
+    db: Database, settings: Settings, queue: JobQueue, builds: list[Path]
+) -> None:
+    """As on an install whose moodbars were all built before there were features."""
+    with db.write() as conn:
+        for number in range(1001):
+            track = make_track(conn)
+            data = b"" if number == 0 else SIDECAR  # the first is too short for one
+            conn.execute(
+                "INSERT INTO moodbars (track_id, content_key, data)"
+                " SELECT id, content_key, ? FROM tracks WHERE id = ?",
+                (data, track),
+            )
+        failed = make_track(conn)
+        conn.execute(
+            "INSERT INTO moodbars (track_id, content_key)"
+            " SELECT id, content_key FROM tracks WHERE id = ?",
+            (failed,),
+        )
+    filled = []
+
+    def pause() -> None:  # between batches, so another connection sees what is committed
+        with db.write() as conn:  # and can write
+            filled.append(
+                conn.execute("SELECT count(*) FROM moodbars WHERE features IS NOT NULL").fetchone()[
+                    0
+                ]
+            )
+
+    queue.add("moodbar_backfill", "")
+    # The music folder is empty, as a library that is away. The fill does not need it.
+    work(queue, settings, pause)
+    assert filled == [500, 1000, 1001]
+    assert builds == []
+    with db.read() as conn:
+        counts = dict(
+            conn.execute("SELECT features, count(*) FROM moodbars GROUP BY features").fetchall()
+        )
+    assert counts == {None: 1, b"": 1, features(SIDECAR): 1000}
+
+
+def test_a_scan_of_an_unchanged_library_fills_the_features(
+    db: Database, settings: Settings, library: Path, queue: JobQueue, builds: list[Path]
+) -> None:
+    target = settings.music_dir / NOON
+    target.parent.mkdir(parents=True)
+    shutil.copy(library / NOON, target)
+    queue.add("scan", "")
+    work(queue, settings)
+    with db.write() as conn:
+        (track,) = conn.execute("SELECT id FROM tracks").fetchone()
+        conn.execute("UPDATE moodbars SET features = NULL")  # as after an upgrade
+    assert len(builds) == 1
+
+    queue.add("scan", "")  # the server asks for one when it starts
+    work(queue, settings)
+    assert stored_features(db, track) == features(stored(db, track) or b"")
+    assert len(builds) == 1
