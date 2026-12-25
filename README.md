@@ -7,7 +7,7 @@ reads, and listen in a browser.
 fig is inspired by Amarok 1.4. It is not affiliated with Amarok or KDE, and it
 uses none of their artwork, icons, or logos.
 
-**Status: 0.3.0.** To run it, see [docs/install.md](docs/install.md).
+**Status: 0.4.0.** To run it, see [docs/install.md](docs/install.md).
 The design is in [docs/spec.md](docs/spec.md) and
 [docs/spec-phase-2.md](docs/spec-phase-2.md), and that of similar songs in
 [docs/spec-phase-3.md](docs/spec-phase-3.md). Gapless playback works on computers, and is still

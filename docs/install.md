@@ -136,7 +136,7 @@ protections stay. Docker's warning about swap limits needs nothing.
 ```sh
 git clone https://github.com/SDNick484/fig.git
 cd fig
-git checkout v0.3.0              # the newest release tag
+git checkout v0.4.0              # the newest release tag
 cd deploy
 cp fig.env.example fig.env
 ln -s fig.env .env               # Compose reads the address and folders here
