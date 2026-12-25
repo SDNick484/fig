@@ -131,6 +131,21 @@ SMOKE: list[Fixture] = _album(
     "Signal",
     [_track(f"{n:02} Walk.mp3", "mp3", 4.0, f"Walk {n:02}") for n in range(1, 21)],
 )
+# For similar songs: a kind of its own, decades from the two albums above, so that only these songs
+# fit each other. One artist, so that no limit per artist holds the picks back. The first album is
+# the playlist to start from, and the second has more songs than the 15 picks.
+for _name, _word, _count in (("Tin Cups", "Cup", 3), ("Washboard Days", "Rag", 18)):
+    SMOKE += _album(
+        f"Casey Lark/{_name}",
+        "Casey Lark",
+        _name,
+        1962,
+        "Skiffle",
+        [
+            _track(f"{n:02} {_word}.mp3", "mp3", 4.0, f"{_word} {n:02}")
+            for n in range(1, _count + 1)
+        ],
+    )
 
 LYRICS = "First line\nSecond line"
 LRC = "[00:00.00]First line\n[00:00.50]Second line\n"
