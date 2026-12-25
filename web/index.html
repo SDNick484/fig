@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" />
     <title>fig</title>
+    <!-- With cookies: behind Cloudflare Access, a request without them gets the login page. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Not a module and before the styles, so that the theme is set before the first paint. -->
     <script src="/theme.js"></script>
   </head>

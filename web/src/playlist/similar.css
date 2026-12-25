@@ -26,7 +26,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
   background: var(--shadow);
 }
 
@@ -47,13 +51,15 @@
 @media (max-width: 599px) {
   .fig-similar-behind {
     align-items: flex-end;
-    padding: 0;
+    /* The sheet itself keeps clear of the home indicator. */
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0
+      env(safe-area-inset-left, 0px);
   }
 
   .fig-similar-sheet {
     border-width: 1px 0 0;
     border-radius: 8px 8px 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 

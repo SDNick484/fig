@@ -105,3 +105,4 @@ One line per feature, added at the end of this table.
 | Similar songs | From the playlist's three-dot menu, add 15 songs from your library that go with the list, or keep playing similar ones endlessly. Each picked song can say why it was picked |
 | Similar artists | A switch in Settings, off at first, for the whole house, lets similar songs use which artists the same people listen to. See [what is sent](docs/listenbrainz.md#similar-artists) |
 | Playlist moodbars | Each row of the playlist shows its song's moodbar, which appears by itself once the server has built it |
+| Home screen app | fig has an icon and a name of its own on the home screen of a phone or a tablet, and can open without the browser's bars. See [docs/home-screen.md](docs/home-screen.md) |

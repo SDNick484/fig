@@ -91,3 +91,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 ## Unreleased
 
 - Moodbars in the playlist appear by themselves once they are built: a row on screen asks again, ever less often, until it has one or there is none.
+- Home screen app: a manifest and a fig icon, so that fig can be added to a home screen and open without the browser's bars, with its screens kept clear of notches and home indicators. See [docs/home-screen.md](docs/home-screen.md).
