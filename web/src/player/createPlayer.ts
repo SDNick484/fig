@@ -17,7 +17,7 @@ import { apply, emptyWorking, type Action, type TrackLookup, type Working } from
 import { statsOf } from '../stats/ratings'
 import { showToast } from '../ui/Toast'
 import { commands, deviceSettings, nowPlaying } from './commands'
-import { createEndless } from './endless'
+import { createEndless, type Artists } from './endless'
 import type { Engine, EngineState, Source } from './engine'
 import { prepare, type Prepared } from './prepare'
 import { parseSaved, type Saved } from './saved'
@@ -52,6 +52,14 @@ export interface Player {
   readonly refilling: ReadonlySignal<boolean>
   /** No song was left for the endless list when it asked last. */
   readonly ranOut: ReadonlySignal<boolean>
+  /** Adds similar songs to the end, once. `done` gets the keys of their rows. */
+  addSimilar: (done: (keys: string[]) => void) => void
+  /** Makes the list endless with songs similar to its own. */
+  keepSimilar: () => void
+  /** The songs for one of these two are on their way. */
+  readonly findingSimilar: ReadonlySignal<boolean>
+  /** What the server said last about similar artists, for this list. */
+  readonly similarArtists: ReadonlySignal<Artists | null>
   /** Plays a row because someone chose it. */
   playRow: (key: string) => void
   next: () => void
@@ -98,6 +106,8 @@ interface Wish {
   how: How
   startMs: number
   message: string | null
+  /** Next was pressed on the song that is heard, and this row takes its place. */
+  skips: boolean
 }
 
 interface Loaded {
@@ -109,6 +119,7 @@ const EDITS: Action['type'][] = [
   'append', 'insert', 'insertAfterCurrent', 'replace', 'remove', 'move', 'sort', 'clear',
   'startDynamic', 'startSimilar', 'addSimilar', 'refill', 'stopDynamic', 'goBack',
 ]
+const NOTHING_FITS = 'No other song fits this playlist.'
 const ACTIVE: EngineState['status'][] = ['loading', 'playing', 'stalled']
 
 export function createPlayer(options: PlayerOptions): Player & { dispose(): void } {
@@ -235,8 +246,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       const ids = [loaded.peek()?.source.trackId, trackOf(w, w.current), pending.peek()?.trackId]
       return ids.filter((id) => id !== undefined)
     },
-    add(trackIds, refill) {
-      const picks = trackIds.map((trackId) => ({ trackId }))
+    lookup: (id) => lookup(id),
+    add(picks, refill) {
       if (!refill) return set(change({ type: 'topUp', picks }), false)
       const before = working.peek()
       const next = change({ type: 'refill', picks, keep: pending.peek()?.key })
@@ -245,7 +256,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       set(next, false)
       offerUndo('Refilled the playlist')
     },
-    nothing: (name) => showToast(`No other song matches ${name}`),
+    nothing: (name) => showToast(working.peek().dynamic?.similar ? NOTHING_FITS : `No other song matches ${name}`),
     refused(message) {
       showToast(`The playlist could not be refilled. ${message}`, { label: 'Retry', run: refill })
     },
@@ -253,7 +264,28 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       set(change({ type: 'stopDynamic' }))
       showToast(`${name} is gone, so no more songs are added. The ones here stay.`)
     },
+    found(how, picks, short) {
+      if (picks.length === 0) return showToast(NOTHING_FITS)
+      if (how === 'start') {
+        const before = working.peek()
+        dispatch({ type: 'startSimilar', name: before.loadedFrom?.name ?? '', picks })
+        if (working.peek() === before) return
+        const run = () => commands.current.goBack?.()
+        return showToast('Similar songs follow from now on', { label: 'Go back', run })
+      }
+      const { next, keys } = added({ type: 'addSimilar', picks })
+      edit(next)
+      const said = `Added ${keys.length} similar ${keys.length === 1 ? 'song' : 'songs'}`
+      offerUndo(short ? `${said}. No other song fits.` : said)
+      onAdded(keys)
+    },
+    notFound(how, message) {
+      const run = () => (how === 'add' ? addSimilar(onAdded) : keepSimilar())
+      showToast(`No similar songs could be picked. ${message}`, { label: 'Retry', run })
+    },
   })
+  /** Who asked for similar songs last wants to know which rows they are. */
+  let onAdded: (keys: string[]) => void = () => {}
 
   // Looking things up. Inside an effect, none of this may subscribe it.
 
@@ -356,15 +388,35 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     edit(next)
   }
 
+  /**
+   * Undo. It may bring back another playlist, or another list of similar songs, and nothing in the
+   * state tells two of those apart. So what is on its way for the one here is dropped.
+   */
+  function restored(snapshot: Working): Working {
+    const w = working.peek()
+    const here = new Set(w.rows.map((row) => row.key))
+    const both = w.dynamic?.similar && snapshot.dynamic?.similar
+    if (both || !snapshot.rows.some((row) => here.has(row.key))) endless.drop()
+    return change({ type: 'restore', snapshot })
+  }
+
   function dispatch(action: Action): void {
     if (action.type === 'goBack') return goBackToEarlier()
+    if (action.type === 'startSimilar') {
+      const next = change(action)
+      // set() cannot tell one list of similar songs from another.
+      if (next !== working.peek()) endless.forget()
+      return edit(next)
+    }
+    if (action.type === 'replace' || action.type === 'clear') endless.forget()
     // Without sound, the old song would only stand in the way of the new list.
     if ((action.type === 'replace' || action.type === 'clear') && !audible() && !pending.peek()) {
       const at = positionMs()
       unload()
       resumeMs.value = at
     }
-    if (EDITS.includes(action.type)) edit(change(action))
+    if (action.type === 'restore') set(restored(action.snapshot))
+    else if (EDITS.includes(action.type)) edit(change(action))
     else set(change(action))
   }
 
@@ -382,12 +434,12 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     pending.value = null
   }
 
-  function start(key: string, how: How, startMs = 0): void {
+  function start(key: string, how: How, startMs = 0, skips = how === 'next'): void {
     const row = loaded.peek() // It plays on when it has left the playlist.
     const trackId = trackOf(working.peek(), key) ?? (row?.key === key ? row.source.trackId : undefined)
     if (trackId === undefined) return
     trouble.value = null
-    pending.value = { key, trackId, how, startMs, message: null }
+    pending.value = { key, trackId, how, startMs, message: null, skips }
     void load(++loadToken, trackId)
   }
 
@@ -455,17 +507,20 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     failures = 0
     wanted.value = true
     options.unlock()
-    start(wish.key, wish.how, wish.startMs)
+    start(wish.key, wish.how, wish.startMs, wish.skips)
   }
 
   /** The row becomes the current one, and the engine gets it. */
   function commit(wish: Wish, source: Omit<Source, 'rowKey'>): void {
     const { key, trackId, how, startMs } = wish
     // The same listen goes on when only the file is another one.
-    const same = how === 'resume' && loaded.peek()?.key === key
-    if (!same) tracker.leave(positionMs())
+    const row = loaded.peek()
+    const same = how === 'resume' && row?.key === key
+    const heard = !same && tracker.leave(positionMs())
+    // A song that stopped because of an error is no skip, and neither is one that counts as played.
+    const skipped = wish.skips && !heard && engine.state.peek().status !== 'failed' ? row?.source.trackId : undefined
     drop()
-    const next = how === 'resume' ? working.peek() : made(wish)
+    const next = withSkip(how === 'resume' ? working.peek() : made(wish), skipped)
     const own: Source = { ...source, trackId, rowKey: key }
     loaded.value = { key, source: own }
     resumeMs.value = 0
@@ -475,6 +530,9 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     if (!same) tracker.start(trackId, tracks.all.peek().get(trackId)?.lengthMs ?? 0)
     begin(next)
   }
+
+  const withSkip = (w: Working, trackId: number | undefined): Working =>
+    trackId === undefined ? w : change({ type: 'skip', trackId }, w)
 
   /** The playlist once the row plays. */
   function made({ key, how }: Pick<Wish, 'key' | 'how'>): Working {
@@ -540,13 +598,13 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     } else if (wish.how === 'back') {
       if (!goBack()) wanted.value = audible()
     } else {
-      goOn('button')
+      goOn('button', wish.skips)
     }
   }
 
-  function goOn(reason: 'ended' | 'button'): void {
+  function goOn(reason: 'ended' | 'button', skips = false): void {
     const key = peekNext(working.peek(), lookup, reason)
-    if (key !== null) start(key, 'auto')
+    if (key !== null) start(key, 'auto', 0, skips)
     else if (!audible()) {
       set(withoutSkipped(working.peek(), null))
       finish()
@@ -681,7 +739,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       const row = loaded.peek()
       if (row?.key !== source.rowKey || pending.peek()) return
       const { trackId } = source
-      const wish: Wish = { key: row.key, trackId, how: 'resume', startMs: positionMs(), message: null }
+      const wish: Wish = { key: row.key, trackId, how: 'resume', startMs: positionMs(), message: null, skips: false }
       if (undecodable.has(trackId)) {
         unplayable.add(trackId)
         failed(wish)
@@ -783,7 +841,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
         showToast('The playlist you had here before could be loaded only now.', {
           label: 'Bring it back',
           run: () => {
-            if (token === profileToken) edit(change({ type: 'restore', snapshot: saved.working }))
+            if (token === profileToken) edit(restored(saved.working))
           },
         })
       }
@@ -854,6 +912,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
    */
   function takeBack(opposite: boolean): boolean {
     const wish = pending.peek() ?? trouble.peek()
+    // Next before the song was heard. If it has trouble, that may be the reason.
+    const skipped = wish?.how !== 'back' && pending.peek()?.message === null ? wish?.trackId : undefined
     drop()
     trouble.value = null
     if (!wish || wish.how === 'resume') return false
@@ -861,7 +921,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       wanted.value = audible()
       return true
     }
-    if (!opposite) set(passed(wish))
+    if (!opposite) set(withSkip(passed(wish), skipped))
     return false
   }
 
@@ -903,7 +963,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     }
     options.unlock()
     if (pending.peek()) return
-    if (wish) return start(wish.key, wish.how, wish.startMs)
+    if (wish) return start(wish.key, wish.how, wish.startMs, wish.skips)
     // A new request, because the file behind the old address may be gone.
     if (row) return start(row.key, 'resume', positionMs())
     const w = working.peek()
@@ -938,7 +998,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
 
   const undo = act(() => {
     const snapshot = undoSteps.undo()
-    if (snapshot) set(change({ type: 'restore', snapshot }))
+    if (snapshot) set(restored(snapshot))
   })
 
   function offerUndo(message: string): void {
@@ -954,6 +1014,12 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
   }
 
   const refill = act(() => endless.refill())
+
+  const addSimilar = act((done: (keys: string[]) => void) => {
+    onAdded = done
+    endless.once('add')
+  })
+  const keepSimilar = act(() => endless.once('start'))
 
   const playEndlessly = act((playlistId: number, name: string, trackIds: number[]) => {
     const next = change({ type: 'startDynamic', playlistId, name, trackIds })
@@ -1043,6 +1109,10 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     refill,
     refilling: endless.refilling,
     ranOut: endless.ranOut,
+    addSimilar,
+    keepSimilar,
+    findingSimilar: endless.finding,
+    similarArtists: endless.artists,
     playRow,
     next,
     previous,

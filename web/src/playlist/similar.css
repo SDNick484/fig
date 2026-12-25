@@ -1,0 +1,88 @@
+/* What the playlist says about the songs that fig picked. */
+
+.fig-similar-line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--context);
+}
+
+.fig-similar-line > p {
+  flex: 1;
+  margin: 0;
+}
+
+.fig-similar-line > .fig-button {
+  flex: none;
+}
+
+.fig-similar-behind {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--shadow);
+}
+
+.fig-similar-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 26px var(--shadow);
+}
+
+/* At the bottom of a phone, near the thumb. */
+@media (max-width: 599px) {
+  .fig-similar-behind {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .fig-similar-sheet {
+    border-width: 1px 0 0;
+    border-radius: 8px 8px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.fig-similar-body {
+  overflow: auto;
+  padding: 12px 14px 16px;
+  overflow-wrap: anywhere;
+}
+
+.fig-similar-song {
+  margin: 0 0 10px;
+}
+
+.fig-similar-song > span {
+  display: block;
+}
+
+.fig-similar-song > span:first-child {
+  font-weight: bold;
+}
+
+.fig-similar-by {
+  color: var(--ink-soft);
+}
+
+.fig-similar-body > ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}

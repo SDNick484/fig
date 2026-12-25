@@ -14,12 +14,14 @@ export function DynamicBar({ onStop, onGoBack }: DynamicBarProps) {
   const working = player.working.value
   const { dynamic } = working
   if (dynamic === null) return null
+  const { name, similar } = dynamic
+  const title = !similar ? name : name ? `Similar to ${name}` : 'Similar songs'
   const upcoming = working.rows.length - 1 - placeAt(working)
   return (
     <>
       <div class="fig-dynamic-bar" role="group" aria-label="Endless playlist">
         <p>
-          <span>{dynamic.name}</span>, endless
+          <span>{title}</span>, endless
         </p>
         <button
           type="button"
@@ -38,7 +40,9 @@ export function DynamicBar({ onStop, onGoBack }: DynamicBarProps) {
         />
       </div>
       {player.ranOut.value && upcoming === 0 && (
-        <p class="fig-dynamic-note">No other song matches, so nothing follows.</p>
+        <p class="fig-dynamic-note">
+          No other song {similar ? 'fits' : 'matches'}, so nothing follows.
+        </p>
       )}
     </>
   )

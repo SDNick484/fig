@@ -351,3 +351,13 @@ describe('when a play started', () => {
     expect(events[0]).not.toHaveProperty('startedAt')
   })
 })
+
+test('leave() says whether the listen counts as a play', () => {
+  expect(tracker.leave(0)).toBe(false)
+  tracker.start(1, 200_000)
+  play(0, 20_000)
+  expect(tracker.leave(20_000)).toBe(false)
+  tracker.start(1, 200_000)
+  play(0, 110_000)
+  expect(tracker.leave(110_000)).toBe(true)
+})

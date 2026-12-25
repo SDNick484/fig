@@ -15,12 +15,17 @@ export interface Call extends RequestInit {
   path: string
 }
 
-/** The body of POST /api/smart/{id}/next. */
+/** The body of POST /api/smart/{id}/next, and of POST /api/similar/next. */
 export interface NextBody {
   count: number
   upcoming: number[]
   recent: number[]
+  /** For similar songs only. */
+  seeds?: number[]
+  skipped?: number[]
 }
+
+const asksForSongs = (path: string) => path.startsWith('/api/smart/') || path === '/api/similar/next'
 
 export const errors = {
   missing: () => new ApiError('not_found', 404, 'No such file'),
@@ -81,7 +86,7 @@ export function setup(options: SetupOptions = {}) {
       states.set(init.profileId, init.body)
       return undefined
     }
-    if (path.startsWith('/api/smart/')) {
+    if (asksForSongs(path)) {
       const answer = await picks.next(init.body as NextBody)
       if (answer instanceof Error) throw answer
       return answer
@@ -125,7 +130,7 @@ export function setup(options: SetupOptions = {}) {
     key: (index: number) => keys()[index]!,
     /** The requests for more songs. */
     asked: () =>
-      calls.filter(({ path }) => path.startsWith('/api/smart/')).map(({ body }) => body as NextBody),
+      calls.filter(({ path }) => asksForSongs(path)).map(({ body }) => body as NextBody),
     /** The track that is current in the playlist. */
     current: () => {
       const { rows, current } = player.working.value

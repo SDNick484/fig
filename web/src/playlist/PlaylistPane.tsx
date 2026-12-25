@@ -1,6 +1,6 @@
 // The working playlist: its rows, and everything that edits them.
 import type { TargetedDragEvent } from 'preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { profileId } from '../api/client'
 import type { Track } from '../api/types'
 import { DRAG_TYPE } from '../collection/actions'
@@ -9,8 +9,9 @@ import { layoutKind } from '../layout/panes'
 import { PlayModes } from '../player/PlayModes'
 import { player, tracks } from '../player/store'
 import { currentProfile } from '../profiles/current'
+import { useLate } from '../profiles/parts'
 import { setRating, statsOf } from '../stats/ratings'
-import type { MenuItem } from '../ui/Menu'
+import { Menu, type MenuItem } from '../ui/Menu'
 import { useElementSize } from '../ui/useElementSize'
 import { VirtualList } from '../ui/VirtualList'
 import { chosenColumns, shownColumns } from './columns'
@@ -20,6 +21,7 @@ import { DynamicBar } from './DynamicBar'
 import { Header, SortMenu, type Sorted } from './Header'
 import { Row, type RowActions } from './Row'
 import { SaveControls } from './SaveControls'
+import { ArtistsLine, WhySheet } from './Similar'
 import type { Action, Row as PlaylistRow, SortColumn } from './working'
 import './playlist.css'
 
@@ -89,6 +91,9 @@ function Pane() {
   const known = tracks.all.value
   const [filter, setFilter] = useState('')
   const [selection, setSelection] = useState<ReadonlySet<string> | null>(null)
+  /** What Add similar songs has selected, for as long as nobody changes the selection. */
+  const [added, setAdded] = useState<ReadonlySet<string> | null>(null)
+  const [explained, setExplained] = useState<PlaylistRow | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
   const pane = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -122,7 +127,9 @@ function Pane() {
     return first < 0 ? visible.length : first
   }
 
-  const selecting = selection !== null && rows.length > 0
+  // Once the added rows are gone, by Remove or by Undo, their selection goes too.
+  const over = selection !== null && selection === added && !rows.some((row) => added.has(row.key))
+  const selecting = selection !== null && rows.length > 0 && !over
   /** The selected rows that are shown, in playlist order. */
   const chosen = useMemo(
     () => (selection ? visible.filter((row) => selection.has(row.key)).map(rowKey) : []),
@@ -192,7 +199,8 @@ function Pane() {
       event.currentTarget.querySelector<HTMLElement>('[aria-haspopup]')?.click()
     },
     menu(key, index) {
-      const track = known.get(rows[index]?.trackId ?? 0)
+      const row = rows[index]
+      const track = known.get(row?.trackId ?? 0)
       const rate = (rating: number | null) => track && void setRating(track.id, rating)
       const items: MenuItem[] = [
         {
@@ -218,6 +226,7 @@ function Pane() {
           disabled: filtered || !canStep(index, 1),
           onSelect: () => step([key], 1),
         },
+        ...(row?.why ? [{ label: 'Why this song?', onSelect: () => setExplained(row) }] : []),
         { label: 'Remove', onSelect: () => remove([key]) },
       ]
       return items
@@ -251,6 +260,35 @@ function Pane() {
     // Only a new song, or the pane coming into view, moves the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, shown])
+
+  const finding = player.findingSimilar.value
+  const findingLate = useLate(finding)
+  const addSimilar = () =>
+    player.addSimilar((keys) => {
+      const chosen = new Set(keys)
+      // A filter could hide them, and Remove takes out only what is shown.
+      setFilter('')
+      setSelection(chosen)
+      setAdded(chosen)
+      anchor.current = keys[0] ?? null
+    })
+  // They are at the end, which may be far below.
+  useLayoutEffect(() => {
+    const at = rows.findIndex((row) => added?.has(row.key))
+    if (at >= 0 && list.current) list.current.scrollTop = at * rowHeight - rowHeight
+    // Only when songs have been added.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [added])
+  const listItems: MenuItem[] = [
+    { label: 'Add similar songs', disabled: finding || rows.length === 0, onSelect: addSimilar },
+  ]
+  if (!endless) {
+    listItems.push({
+      label: 'Keep playing similar songs',
+      disabled: finding || rows.length === 0,
+      onSelect: () => player.keepSimilar(),
+    })
+  }
 
   // Tracks dragged here from the collection.
   const offered = (event: TargetedDragEvent<HTMLDivElement>) =>
@@ -297,7 +335,11 @@ function Pane() {
         if (event.key === 'Escape' && !event.defaultPrevented) setSelection(null)
       }}
     >
-      <SaveControls narrow={twoLines} onClear={() => undoable({ type: 'clear' }, 'Cleared the playlist')}>
+      <SaveControls
+        narrow={twoLines}
+        onClear={() => undoable({ type: 'clear' }, 'Cleared the playlist')}
+        menu={<Menu label="More for the playlist" items={listItems} />}
+      >
         <input
           type="search"
           class="fig-playlist-filter"
@@ -312,6 +354,11 @@ function Pane() {
         onStop={() => undoable({ type: 'stopDynamic' }, 'Stopped adding songs')}
         onGoBack={() => undoable({ type: 'goBack' }, 'Went back to the earlier playlist')}
       />
+      {findingLate && (
+        <p class="fig-playlist-note" role="status">
+          Looking for similar songs…
+        </p>
+      )}
       {filtered && (
         <p class="fig-playlist-note">
           {visible.length} of {counted(rows.length)} shown. Clear the filter to move rows.
@@ -419,11 +466,13 @@ function Pane() {
           />
         )}
       </div>
+      <ArtistsLine />
       <footer class="fig-playlist-footer" data-below-toast>
         {layoutKind.value === 'phone' && <PlayModes />}
         <span>{counted(rows.length)}</span>
         <span>{duration(total)}</span>
       </footer>
+      {explained && <WhySheet row={explained} onClose={() => setExplained(null)} />}
     </section>
   )
 }

@@ -78,6 +78,15 @@ describe('on the phone', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveStyle({ top: '652px' }))
   })
 
+  test('a new message sees what came into view with it', () => {
+    bars.push(bar(660, 40))
+    render(<Toaster />)
+    void act(() => showToast('Appended an album'))
+    bars.push(bar(600, 60))
+    void act(() => showToast('Added 3 tracks'))
+    expect(screen.getByRole('status')).toHaveStyle({ top: '592px' })
+  })
+
   test('wider screens keep the place from the style sheet', () => {
     layoutKind.value = 'medium'
     render(<Toaster />)
