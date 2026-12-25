@@ -175,7 +175,7 @@ class ProviderService:
             return self._failed(provider, error)
         if not isinstance(result, TryLater):
             try:
-                self._cache.put(provider.name, key, result)
+                self._cache.put(provider.name, key, result, provider.kind)
             except Exception as error:  # the answer is still good
                 log.warning("provider %s: not cached (%s)", provider.name, type(error).__name__)
         return result

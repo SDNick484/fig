@@ -34,7 +34,11 @@ PATIENT_WAIT = 60.0  # the same, for work that lets others go first
 RETRY_SECONDS = 60.0
 MAX_RETRY_SECONDS = 24 * 3600.0
 # Seconds between requests to a host, whichever provider asks.
-HOST_INTERVALS: dict[str, float] = {"musicbrainz.org": 1.0, "api.listenbrainz.org": 1.0}
+HOST_INTERVALS: dict[str, float] = {
+    "musicbrainz.org": 1.0,
+    "api.listenbrainz.org": 1.0,
+    "labs.api.listenbrainz.org": 1.0,
+}
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 _NAMES = ("next", "blocked")  # the fields of _Times

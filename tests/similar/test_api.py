@@ -34,7 +34,7 @@ def test_next(client: TestClient, world: World, alex: dict[str, str]) -> None:
     assert reply.json() == {
         "trackIds": [same],
         "reasons": {str(same): [{"kind": "sameArtist", "name": "Bänd"}, {"kind": "years"}]},
-        "artists": "off",
+        "artists": "disabled",
     }
 
 
@@ -44,7 +44,7 @@ def test_the_lists_are_heeded(client: TestClient, world: World, alex: dict[str, 
     reply = client.post(URL, json=body([start, start, 999], **lists), headers=alex)
     assert reply.json()["trackIds"] == [songs[3], songs[2], songs[1]]
     reply = client.post(URL, json=body([start], skipped=songs), headers=alex)
-    assert reply.json() == {"trackIds": [], "reasons": {}, "artists": "off"}
+    assert reply.json() == {"trackIds": [], "reasons": {}, "artists": "disabled"}
 
 
 def test_a_new_song_is_found_at_once(
