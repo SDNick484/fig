@@ -63,7 +63,8 @@ def test_ci_checks_the_mcp_service_apart_from_the_app() -> None:
             ["make", "-n", target], cwd=ROOT, capture_output=True, text=True, check=True
         ).stdout
 
-    assert "sync_shared.py --check" in planned("check-mcp")
+    assert "check_shared.sh" in planned("check-mcp")
+    assert "sync_shared.py --check" in read("scripts/check_shared.sh")
     assert "mcp" not in planned("check").replace(str(ROOT), "")
 
 
