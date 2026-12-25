@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
-import { ApiError } from '../api/client'
+import { api, ApiError } from '../api/client'
 import { coversOpen } from '../layout/panes'
 import { messageOf } from '../profiles/current'
 import { useLate } from '../profiles/parts'
@@ -9,6 +9,107 @@ const POLL_MS = 2000
 /** How many times to look for a requested scan that has not begun. */
 const PATIENCE = 30
 const SHOWN_ERRORS = 50
+const SIMILAR = '/api/similar/settings'
+
+interface SimilarSettings {
+  similarArtists: boolean
+  disabled: boolean // providers are off
+}
+
+// One request at a time, also after the screen was closed and opened again: saves arrive in
+// the order they were made, and a look cannot bring back the value from before a save.
+let queue: Promise<unknown> = Promise.resolve()
+
+function similarSettings(change?: boolean): Promise<SimilarSettings> {
+  const answer = queue.then(async () => {
+    const got = await api<SimilarSettings>(
+      SIMILAR,
+      change === undefined ? {} : { method: 'PUT', body: { similarArtists: change } },
+    )
+    if (typeof got?.similarArtists !== 'boolean') {
+      throw new ApiError('bad_response', 200, 'The server sent an answer that cannot be read')
+    }
+    return got
+  })
+  queue = answer.catch(() => {})
+  return answer
+}
+
+/** The switch for similar artists, which holds for the whole house. */
+function SimilarArtists() {
+  const [saved, setSaved] = useState<SimilarSettings | null>(null)
+  const [wanted, setWanted] = useState<boolean | null>(null) // while a save runs
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const latest = useRef(0)
+  const late = useLate(!saved && !loadError)
+
+  const load = useCallback(async () => {
+    setLoadError(null)
+    try {
+      setSaved(await similarSettings())
+    } catch (error) {
+      setLoadError(messageOf(error))
+    }
+  }, [])
+
+  useEffect(() => void load(), [load])
+
+  const choose = async (on: boolean) => {
+    const mine = ++latest.current
+    setWanted(on)
+    setFailure(null)
+    try {
+      setSaved(await similarSettings(on))
+    } catch (error) {
+      if (mine === latest.current) setFailure(messageOf(error))
+    }
+    // The box shows what the server has, once no later change is on its way.
+    if (mine === latest.current) setWanted(null)
+  }
+
+  return (
+    <fieldset class="fig-settings-group">
+      <legend>Similar songs</legend>
+      {late && <p role="status">Loading the similar artists setting…</p>}
+      {loadError && (
+        <>
+          <p role="alert">The similar artists setting could not be loaded. {loadError}</p>
+          <button type="button" class="fig-button" onClick={() => void load()}>
+            Retry
+          </button>
+        </>
+      )}
+      {saved && (
+        <>
+          <label class="fig-settings-choice">
+            <input
+              type="checkbox"
+              checked={wanted ?? saved.similarArtists}
+              disabled={saved.disabled}
+              aria-describedby={`fig-settings-similar-sent${saved.disabled ? ' fig-settings-similar-off' : ''}`}
+              onChange={(event) => void choose(event.currentTarget.checked)}
+            />
+            Use similar artists from ListenBrainz
+          </label>
+          {saved.disabled && (
+            <p id="fig-settings-similar-off">
+              Online lookups are turned off on this server (FIG_PROVIDERS_ENABLED), so this
+              cannot be used.
+            </p>
+          )}
+          <p id="fig-settings-similar-sent" class="fig-settings-note">
+            This holds for everyone in the house. fig sends ListenBrainz an artist’s MusicBrainz
+            ID. If your music files have none, fig asks MusicBrainz for it, with the artist’s name
+            and titles of up to five of their albums in the library. Nothing is sent about who
+            listens, and no plays, ratings, or playlists.
+          </p>
+        </>
+      )}
+      {failure && <p role="alert">The setting was not saved. {failure}</p>}
+    </fieldset>
+  )
+}
 
 export function LibrarySection() {
   const [status, setStatus] = useState<LibraryStatus | null>(null)
@@ -141,6 +242,7 @@ export function LibrarySection() {
         <button type="button" class="fig-button" onClick={() => (coversOpen.value = {})}>
           Covers
         </button>
+        <SimilarArtists />
       </div>
     </section>
   )

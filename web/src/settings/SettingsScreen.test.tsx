@@ -269,3 +269,152 @@ test('removing the email from away shows why the server refuses', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent(message)
   expect(screen.queryByText('No email is saved now.')).not.toBeInTheDocument()
 })
+
+const SETTINGS = '/api/similar/settings'
+const stored = (similarArtists: boolean, disabled = false) => json({ similarArtists, disabled })
+const similar = () => screen.getByRole('checkbox', { name: 'Use similar artists from ListenBrainz' })
+const saves = (calls: Call[]) => calls.filter((call) => call.method === 'PUT' && call.path === SETTINGS)
+/** A server that holds back the answer to each save. */
+function held() {
+  const answers: ((reply: Response) => void)[] = []
+  const handle = (call: Call) => {
+    if (call.path !== SETTINGS) return undefined
+    if (call.method === 'GET') return stored(false)
+    return new Promise<Response>((done) => answers.push(done))
+  }
+  return { answers, handle }
+}
+
+test('similar artists is off at first, and says what is sent and for whom', async () => {
+  await open()
+  expect(similar()).not.toBeChecked()
+  expect(similar()).toBeEnabled()
+  const text = similar().getAttribute('aria-describedby')!
+  const said = document.getElementById(text)!
+  for (const words of [
+    'everyone in the house',
+    'MusicBrainz ID',
+    'artist’s name',
+    'up to five of their albums',
+    'Nothing is sent about who listens',
+    'no plays, ratings, or playlists',
+  ]) {
+    expect(said).toHaveTextContent(words)
+  }
+  expect(screen.queryByText(/turned off on this server/)).not.toBeInTheDocument()
+})
+
+test('turning similar artists on and off saves it, and leaves the focus', async () => {
+  let on = false
+  const { calls } = await open((call) => {
+    if (call.path !== SETTINGS) return undefined
+    if (call.method === 'PUT') on = (call.body as { similarArtists: boolean }).similarArtists
+    return stored(on)
+  })
+  similar().focus()
+  fireEvent.click(similar())
+  expect(similar()).toBeChecked()
+  await settle()
+  expect(similar()).toBeChecked()
+  expect(similar()).toHaveFocus()
+  fireEvent.click(similar())
+  await settle()
+  expect(similar()).not.toBeChecked()
+  expect(saves(calls).map((call) => call.body)).toEqual([
+    { similarArtists: true },
+    { similarArtists: false },
+  ])
+})
+
+test('similar artists that cannot be saved goes back, and says so', async () => {
+  const { answers, handle } = held()
+  await open(handle)
+  similar().focus()
+  fireEvent.click(similar())
+  await settle()
+  expect(similar()).toBeChecked()
+  expect(similar()).toBeEnabled()
+  answers[0]!(refusal(500, 'The disk is full'))
+  await settle()
+  expect(similar()).not.toBeChecked()
+  expect(similar()).toHaveFocus()
+  expect(screen.getByRole('alert')).toHaveTextContent('The setting was not saved. The disk is full')
+  fireEvent.click(similar())
+  await settle()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  answers[1]!(stored(true))
+  await settle()
+  expect(similar()).toBeChecked()
+})
+
+test('quick changes of similar artists are saved in order, and the last one stands', async () => {
+  const { answers, handle } = held()
+  const { calls } = await open(handle)
+  fireEvent.click(similar())
+  fireEvent.click(similar())
+  await settle()
+  expect(saves(calls)).toHaveLength(1)
+  answers[0]!(stored(true))
+  await settle()
+  expect(similar()).not.toBeChecked()
+  answers[1]!(refusal(500, 'The disk is full'))
+  await settle()
+  // Back to what the server last said it has.
+  expect(similar()).toBeChecked()
+})
+
+test('settings opened again wait for a save, so that the old value cannot come back', async () => {
+  const { answers, handle } = held()
+  let on = false
+  const { calls } = await open((call) =>
+    call.path === SETTINGS && call.method === 'GET' ? stored(on) : handle(call),
+  )
+  fireEvent.click(similar())
+  await press('Close settings')
+  void act(() => void (settingsOpen.value = true))
+  await settle()
+  expect(calls.filter((call) => call.path === SETTINGS && call.method === 'GET')).toHaveLength(1)
+  on = true
+  answers[0]!(stored(true))
+  await settle()
+  expect(similar()).toBeChecked()
+})
+
+test('with providers off, similar artists is disabled and says why', async () => {
+  await open((call) => (call.path === SETTINGS ? stored(true, true) : undefined))
+  expect(similar()).toBeDisabled()
+  expect(similar()).toBeChecked()
+  const described = similar().getAttribute('aria-describedby')!
+  const why = described.split(' ').map((id) => document.getElementById(id)!.textContent).join(' ')
+  expect(why).toContain('Online lookups are turned off on this server (FIG_PROVIDERS_ENABLED)')
+})
+
+test('a slow setting says that it is loading, and does not take the focus', async () => {
+  vi.useFakeTimers()
+  let arrive: (reply: Response) => void = () => {}
+  await open((call) =>
+    call.path === SETTINGS ? new Promise<Response>((done) => (arrive = done)) : undefined,
+  )
+  expect(screen.queryByRole('checkbox', { name: /similar artists/ })).not.toBeInTheDocument()
+  await act(async () => void (await vi.advanceTimersByTimeAsync(250)))
+  expect(screen.getByText('Loading the similar artists setting…')).toBeInTheDocument()
+  arrive(stored(true))
+  await settle()
+  expect(similar()).toBeChecked()
+  expect(screen.queryByText('Loading the similar artists setting…')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Close settings' })).toHaveFocus()
+})
+
+test.each([
+  ['refused', () => refusal(500, 'The database is busy'), 'The database is busy'],
+  ['unreadable', () => json({}), 'cannot be read'],
+])('a %s similar artists setting gives a sentence and a Retry button', async (_, reply, words) => {
+  let broken = true
+  await open((call) => (broken && call.path === SETTINGS ? reply() : undefined))
+  expect(screen.getByRole('alert')).toHaveTextContent(words)
+  expect(screen.queryByRole('checkbox', { name: /similar artists/ })).not.toBeInTheDocument()
+  broken = false
+  await press('Retry')
+  expect(similar()).not.toBeChecked()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})

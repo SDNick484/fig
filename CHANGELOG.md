@@ -84,3 +84,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Similar songs, the playlist's side: a list can go on endlessly with songs like its own, or take a few once, and each picked song keeps the reasons for it. Pure functions for the player; the menu follows.
 - Similar artists: with `PUT /api/similar/settings`, similar songs also use which artists the same people listen to, from ListenBrainz. It is off at first, holds for the whole house, and sends artist names, album titles, and MusicBrainz IDs, and nothing about who listens. The switch in Settings follows.
 - Similar songs in the playlist: its new three-dot menu adds 15 songs like those in the list, or keeps playing similar ones without an end, and **Why this song?** in the menu of a picked song gives the reasons.
+- Settings: **Use similar artists from ListenBrainz**, under Library. It is off at first, says what is sent, and is disabled where online lookups are turned off.

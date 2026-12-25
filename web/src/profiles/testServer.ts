@@ -72,6 +72,9 @@ export function server(people: Profile[], handle: Handler = () => undefined, sug
       const account = { status: 'none', userName: null, waiting: 0, pastPlays: 0 }
       return Promise.resolve(json({ ...account, lastSentAt: null, problem: null }))
     }
+    if (route === '/api/similar/settings') {
+      return Promise.resolve(json({ similarArtists: false, disabled: false }))
+    }
     if (route === '/api/library/status') {
       return Promise.resolve(json({ state: 'idle', trackCount: 0, lastScan: null }))
     }
