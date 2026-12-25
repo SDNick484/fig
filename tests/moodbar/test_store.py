@@ -165,6 +165,25 @@ def test_a_new_content_key_rebuilds(
     assert len(builds) == 2
 
 
+def test_asking_again_leaves_a_build_that_waits_for_its_retry_alone(
+    client: TestClient, db: Database, settings: Settings, library: Path, builds: list[Path]
+) -> None:
+    queue = JobQueue(db, retry_delays=(60.0,))
+    track = add_track(db, settings, library)
+    (settings.music_dir / NOON).write_bytes(b"not audio")
+    client.get(f"/api/moodbar/{track}?next=1")
+    work(queue, settings)
+    waiting = queue.get("moodbar", str(track))
+    assert waiting is not None and (waiting.state, waiting.attempts) == ("queued", 1)
+
+    # As a row on screen does, again and again.
+    for _ in range(3):
+        assert client.get(f"/api/moodbar/{track}?next=1").status_code == 202
+    assert work(queue, settings) == []  # still not due
+    assert queue.get("moodbar", str(track)) == waiting  # same delay, count, and priority
+    assert len(builds) == 1
+
+
 def test_a_failed_job_stays_failed_until_the_file_changes(
     client: TestClient,
     db: Database,

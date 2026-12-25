@@ -56,18 +56,53 @@ describe('a row thumbnail', () => {
     expect(container.querySelector('[role="slider"]')).toBeNull()
   })
 
-  test('shows nothing for 202, does not poll, and tries again when next shown', async () => {
+  test('shows nothing for 202, and draws once the moodbar is built', async () => {
     fetchMock.mockResolvedValueOnce(pending()).mockResolvedValueOnce(ready())
     render(<MoodbarThumb trackId={5} style="normal" />)
     show(true)
+    await settle()
+    expect(drawn).toHaveLength(0)
+    await settle(3000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(drawn).toHaveLength(1)
+  })
+
+  test('stops asking while off screen, and asks at once when back', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(pending()))
+    render(<MoodbarThumb trackId={5} style="normal" />)
+    show(true)
+    await settle()
+    show(false)
     await settle(60_000)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(drawn).toHaveLength(0)
-    show(false)
     show(true)
     await settle()
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(drawn).toHaveLength(1)
+  })
+
+  test('stops asking once it is removed, as by scrolling the list', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(pending()))
+    const { unmount } = render(<MoodbarThumb trackId={5} style="normal" />)
+    show(true)
+    await settle()
+    unmount()
+    await settle(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  test('is not painted by a late answer for the song it showed before', async () => {
+    let answer: (response: Response) => void = () => {}
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    fetchMock.mockImplementation(() => Promise.resolve(pending()))
+    const { rerender } = render(<MoodbarThumb trackId={5} style="normal" />)
+    show(true)
+    await settle()
+    rerender(<MoodbarThumb trackId={6} style="normal" />)
+    show(true)
+    await settle()
+    answer(ready())
+    await settle()
+    expect(drawn).toHaveLength(0)
   })
 
   test('does not keep the colors of the track it showed before', async () => {

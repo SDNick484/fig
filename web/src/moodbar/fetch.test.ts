@@ -3,15 +3,30 @@ import { loginNeeded } from '../api/client'
 import {
   cachedColors,
   CACHE_LIMIT,
-  loadRowColors,
   requestMoodbar,
   resetMoodbars,
+  ROW_GAP_MS,
   ROW_LIMIT,
+  ROW_WAIT_MAX_MS,
   warmMoodbar,
+  watchRowColors,
 } from './fetch'
 import { failed, fetchMock, paths, pending, ready } from './testMoodbar'
 
-const wanted = () => true
+type Colors = Parameters<typeof watchRowColors>[2]
+const row = () => vi.fn<Colors>()
+/** Watch songs 1 to `count`, one row each. */
+const screenOf = (count: number) =>
+  Array.from({ length: count }, (_, index) => {
+    const show = row()
+    return { show, stop: watchRowColors(index + 1, 'normal', show) }
+  })
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+function setPage(state: 'visible' | 'hidden') {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  document.dispatchEvent(new Event('visibilitychange'))
+}
 
 beforeEach(() => {
   resetMoodbars()
@@ -89,45 +104,202 @@ test('the cache holds 200 tracks, and the oldest goes first', async () => {
 })
 
 describe('rows', () => {
-  test('ask a few at a time, at the lower priority', async () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => {
+    resetMoodbars()
+    void vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  /** Every ask waits here until it is answered. */
+  function held() {
     const answers: ((response: Response) => void)[] = []
     fetchMock.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
-    const rows = [1, 2, 3, 4, 5].map((id) => loadRowColors(id, 'normal', wanted))
+    return answers
+  }
+
+  test('ask a few at a time, at the lower priority', async () => {
+    const answers = held()
+    const rows = screenOf(5)
     expect(paths()).toEqual(['/api/moodbar/1?next=1', '/api/moodbar/2?next=1', '/api/moodbar/3?next=1'])
     expect(ROW_LIMIT).toBe(3)
     answers[0]!(ready())
-    await expect(rows[0]).resolves.toHaveLength(2)
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4))
+    await pass(0)
+    expect(rows[0]!.show).toHaveBeenCalledWith(expect.any(Array))
+    expect(fetchMock).toHaveBeenCalledTimes(4)
     for (const answer of answers.slice(1)) answer(pending())
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5))
-    answers[4]!(ready())
-    await expect(Promise.all(rows.slice(1, 4))).resolves.toEqual([null, null, null])
-    await expect(rows[4]).resolves.toHaveLength(2)
+    await pass(0)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
   })
 
   test('that left the screen while waiting are not asked for', async () => {
-    const answers: ((response: Response) => void)[] = []
-    fetchMock.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
-    let onScreen = true
-    const rows = [1, 2, 3].map((id) => loadRowColors(id, 'normal', wanted))
-    const gone = loadRowColors(4, 'normal', () => onScreen)
-    onScreen = false
+    const answers = held()
+    const rows = screenOf(4)
+    rows[3]!.stop()
     for (const answer of answers) answer(ready())
-    await Promise.all(rows)
-    await expect(gone).resolves.toBeNull()
+    await pass(60_000)
     expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(rows[3]!.show).not.toHaveBeenCalled()
   })
 
-  test('show nothing for an error, and free their turn', async () => {
+  test('ask again after Retry-After, then ever later, up to 30 seconds', async () => {
+    expect(ROW_WAIT_MAX_MS).toBe(30_000)
+    fetchMock.mockImplementation(() => Promise.resolve(pending('5')))
+    screenOf(1)
+    await pass(0)
+    let asked = 1
+    for (const wait of [5000, 10_000, 20_000, 30_000, 30_000]) {
+      await pass(wait - 1)
+      expect(fetchMock).toHaveBeenCalledTimes(asked)
+      await pass(1)
+      expect(fetchMock).toHaveBeenCalledTimes(++asked)
+    }
+  })
+
+  test('stop once they have the colors', async () => {
+    fetchMock.mockResolvedValueOnce(pending()).mockResolvedValueOnce(ready())
+    const [first] = screenOf(1)
+    await pass(120_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(first!.show).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('stop once the server says that there is none', async () => {
+    fetchMock.mockResolvedValueOnce(pending()).mockResolvedValueOnce(failed(404, 'no_moodbar'))
+    const [first] = screenOf(1)
+    await pass(120_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(first!.show).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('stop once they leave the screen, and leave nothing behind', async () => {
+    const remove = vi.spyOn(document, 'removeEventListener')
+    fetchMock.mockImplementation(() => Promise.resolve(pending()))
+    const [first] = screenOf(1)
+    await pass(0)
+    first!.stop()
+    expect(vi.getTimerCount()).toBe(0)
+    expect(remove).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+    await pass(120_000)
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  test('that leave during an ask are not asked for again', async () => {
+    const answers = held()
+    const [first] = screenOf(1)
+    first!.stop()
+    answers[0]!(pending())
+    await pass(120_000)
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('stop while the page is hidden, and go on when it is back', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(pending()))
+    screenOf(1)
+    await pass(0)
+    setPage('hidden')
+    await pass(120_000)
+    expect(fetchMock).toHaveBeenCalledOnce()
+    setPage('visible')
+    await pass(0)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  test('that come up while the page is hidden wait with their first ask', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(ready()))
+    setPage('hidden')
+    screenOf(1)
+    await pass(120_000)
+    expect(fetchMock).not.toHaveBeenCalled()
+    setPage('visible')
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  test('take a failed ask like a pending one', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce(failed(503, 'unavailable'))
+      .mockResolvedValueOnce(ready())
+    const [first] = screenOf(1)
+    await pass(2999)
+    expect(fetchMock).toHaveBeenCalledOnce()
+    await pass(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await pass(6000)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(first!.show).toHaveBeenCalledOnce()
+  })
+
+  test('that fail free their turn', async () => {
     fetchMock.mockRejectedValue(new Error('down'))
-    await expect(
-      Promise.all([1, 2, 3, 4].map((id) => loadRowColors(id, 'normal', wanted))),
-    ).resolves.toEqual([null, null, null, null])
+    screenOf(4)
+    await pass(0)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
   test('share one request for the same track', async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(ready()))
-    await Promise.all([loadRowColors(1, 'normal', wanted), loadRowColors(1, 'normal', wanted)])
+    fetchMock.mockResolvedValueOnce(pending()).mockResolvedValueOnce(ready())
+    const shows = [row(), row()]
+    for (const show of shows) watchRowColors(1, 'normal', show)
     expect(fetchMock).toHaveBeenCalledOnce()
+    await pass(3000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    for (const show of shows) expect(show).toHaveBeenCalledOnce()
+  })
+
+  test('show what the seek bar or the warming got, without a request', async () => {
+    fetchMock.mockResolvedValueOnce(pending()).mockResolvedValueOnce(ready())
+    const [first] = screenOf(1)
+    await pass(0)
+    await warmMoodbar(1, 'normal')
+    expect(first!.show).toHaveBeenCalledOnce()
+    await pass(120_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('a screen of 30 that wait makes no burst', async () => {
+    const times: number[] = []
+    fetchMock.mockImplementation(() => {
+      times.push(performance.now())
+      return Promise.resolve(pending())
+    })
+    const start = performance.now()
+    screenOf(30)
+    await pass(60_000)
+    // The first ask of each, and then four more in the first minute.
+    expect(times).toHaveLength(150)
+    expect(ROW_GAP_MS).toBe(250)
+    const repeats = times.slice(30).map((time) => time - start)
+    for (let at = 1; at < repeats.length; at++) {
+      expect(repeats[at]! - repeats[at - 1]!).toBeGreaterThanOrEqual(ROW_GAP_MS)
+    }
+    expect(vi.getTimerCount()).toBe(1)
+  })
+
+  test('take turns when there are a round of them takes long', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(pending()))
+    screenOf(200)
+    await pass(120_000)
+    const asks = new Map<string, number>()
+    for (const path of paths()) asks.set(path, (asks.get(path) ?? 0) + 1)
+    expect(asks.size).toBe(200)
+    expect(Math.min(...asks.values())).toBeGreaterThanOrEqual(3)
+  })
+
+  test('keep the pace when a hidden page comes back', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(pending()))
+    screenOf(30)
+    await pass(0)
+    setPage('hidden')
+    await pass(120_000)
+    setPage('visible')
+    await pass(0)
+    expect(fetchMock).toHaveBeenCalledTimes(31)
+    await pass(1000)
+    expect(fetchMock).toHaveBeenCalledTimes(35)
   })
 })

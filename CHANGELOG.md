@@ -87,3 +87,7 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Settings: **Use similar artists from ListenBrainz**, under Library. It is off at first, says what is sent, and is disabled where online lookups are turned off.
 - Browser smoke test: it adds similar songs and takes them back, reads why a song was picked, plays an endless list of similar songs through three song changes, goes back, and checks the switch for similar artists where lookups are off.
 - Similar songs: `scripts/measure_similar.py` measures on a copy of the database how well each signal picks, and prints only shares, for the weights to come from.
+
+## Unreleased
+
+- Moodbars in the playlist appear by themselves once they are built: a row on screen asks again, ever less often, until it has one or there is none.
