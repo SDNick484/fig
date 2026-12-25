@@ -64,6 +64,30 @@ One listener's trouble does not delay another's.
 - Plays that were sent stay on ListenBrainz after disconnecting, and after the profile is
   deleted in fig.
 
+## Similar artists
+
+This is apart from the accounts above, and needs none. **Use similar artists from
+ListenBrainz**, in Settings under Library, lets **Add similar songs** and **Keep playing
+similar songs** also use which artists the same people listen to. It is off at first and
+holds for the whole house.
+
+While it is on, the server looks up the artists of the songs a list starts from, and no
+others:
+
+| To | Sent |
+|---|---|
+| ListenBrainz | The artist's MusicBrainz ID |
+| MusicBrainz, only when the tags have no ID | The artist's name, with titles of up to five of their albums in the library |
+
+Nothing is sent about who listens, and no plays, ratings, or playlists. Both see the
+server's address and that the request comes from fig. The answers come from ListenBrainz's
+experimental service, are kept for 90 days (7 days when nothing was found), and are not
+used while the switch is off. With `FIG_PROVIDERS_ENABLED` at `false`, nothing is asked,
+and the switch is disabled.
+
+The API is `GET /api/similar/settings`, and `PUT` with `{"similarArtists": true}`. Both
+answer `similarArtists` and `disabled`.
+
 ## API
 
 Every request names the profile in `X-Fig-Profile`, and every answer is the account:

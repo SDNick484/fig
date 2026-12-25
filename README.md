@@ -54,7 +54,7 @@ check for those too.
 | `FIG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names and addresses the server answers to, separated by commas. Include the tunnel host name |
 | `FIG_SCAN_INTERVAL_MINUTES` | `30` | Time between library scans |
 | `FIG_TRANSCODE_CACHE_MB` | `1024` | Size limit of the transcode cache |
-| `FIG_PROVIDERS_ENABLED` | `true` | Lyrics, wiki, and cover lookups, and sending plays to ListenBrainz |
+| `FIG_PROVIDERS_ENABLED` | `true` | Lyrics, wiki, cover, and similar artist lookups, and sending plays to ListenBrainz |
 | `FIG_WIKI_LANGUAGE` | `en` | Wikipedia language |
 | `FIG_ACCESS_TEAM_DOMAIN` | unset | Cloudflare Access team domain, as a plain host name such as `<team>.cloudflareaccess.com`. Set it together with the audience |
 | `FIG_ACCESS_AUDIENCE` | unset | Audience (AUD) tag of the Cloudflare Access application. Without both, requests from a tunnel are refused |
@@ -102,3 +102,4 @@ One line per feature, added at the end of this table.
 | Gapless playback | On a computer, a song starts right where the one before it ends. A phone or tablet still has a short gap |
 | Install without Docker | On an Alpine host with ha-deploy, fig runs as an OpenRC service and updates itself after each green merge. See [docs/ha-deploy.md](docs/ha-deploy.md) |
 | Similar songs | From the playlist's three-dot menu, add 15 songs from your library that go with the list, or keep playing similar ones endlessly. Each picked song can say why it was picked |
+| Similar artists | A switch in Settings, off at first, for the whole house, lets similar songs use which artists the same people listen to. See [what is sent](docs/listenbrainz.md#similar-artists) |
