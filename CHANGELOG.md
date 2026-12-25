@@ -93,3 +93,7 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Moodbars in the playlist appear by themselves once they are built: a row on screen asks again, ever less often, until it has one or there is none.
 - Home screen app: a manifest and a fig icon, so that fig can be added to a home screen and open without the browser's bars, with its screens kept clear of notches and home indicators. See [docs/home-screen.md](docs/home-screen.md).
 - Sleep timer: a moon button beside shuffle and repeat stops the music after 15, 30, 45, or 60 minutes, always at the end of a song, or at the end of this one. Fixed on the way: menus at the left of a phone's screen opened partly outside it, and a long title cut off the position in the player bar.
+
+## Unreleased
+
+- Radio lab: a page at `/lab/radio` that tests what a device does with a live stream while locked, for the internet radio to come. See [docs/radio-lab.md](docs/radio-lab.md).

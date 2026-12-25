@@ -8,7 +8,13 @@ export default defineConfig({
   // The content security policy allows only the app's own origin, so nothing is inlined as data:.
   build: {
     assetsInlineLimit: 0,
-    rolldownOptions: { input: { main: page('index.html'), lab: page('lab/playback.html') } },
+    rolldownOptions: {
+      input: {
+        main: page('index.html'),
+        lab: page('lab/playback.html'),
+        radioLab: page('lab/radio.html'),
+      },
+    },
   },
   server: { proxy: { '/api': 'http://127.0.0.1:8080' } },
   test: {
