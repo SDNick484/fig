@@ -563,6 +563,22 @@ describe('songs that cannot be played', () => {
     expect(current()).toBe(7)
   })
 
+  test('similar songs, once or without an end, are one step to undo, and what plays goes on', async () => {
+    const { player, playing, current } = make()
+    await playing(1, 2, 3)
+    const before = player.working.value
+    const picks = [{ trackId: 4, why: [{ kind: 'years' as const }] }, { trackId: 5 }]
+    const rows = () => player.working.value.rows.map((row) => row.trackId)
+    for (const action of [{ type: 'addSimilar', picks }, { type: 'startSimilar', name: 'Any', picks }] as const) {
+      player.dispatch(action)
+      await settled()
+      expect([rows(), current(), player.playing.value]).toEqual([[1, 2, 3, 4, 5], 1, true])
+      player.undo()
+      expect(player.working.value).toEqual(before)
+    }
+    expect(said()).toEqual([])
+  })
+
   test('nine failures and a good one play on, and start the count again', async () => {
     const { player, prepares, key, current, audio, list } = make()
     await list(...Array.from({ length: 21 }, (_, i) => i + 1))

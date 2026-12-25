@@ -1,8 +1,8 @@
 // Shared by the playlist tests.
 import { expect } from 'vitest'
 import type { Track } from '../api/types'
-import { KEEP_RECENT } from './dynamic'
-import type { Action, TrackLookup, Working } from './working'
+import { KEEP_RECENT, MOST_SEEDS } from './dynamic'
+import type { Action, Pick, Reason, TrackLookup, Working } from './working'
 import { apply, emptyWorking } from './working'
 
 export function track(id: number, over: Partial<Track> = {}): Track {
@@ -39,6 +39,10 @@ export function player(info: TrackLookup = library(), seed = 1) {
   return { info, random, run, list }
 }
 
+/** What the server picked. */
+export const picks = (trackIds: number[], why?: Reason[]): Pick[] =>
+  trackIds.map((trackId) => (why ? { trackId, why } : { trackId }))
+
 export const key = (w: Working, index: number): string => w.rows[index]!.key
 export const trackOf = (w: Working, rowKey: string | null): number | undefined =>
   w.rows.find((r) => r.key === rowKey)?.trackId
@@ -70,5 +74,12 @@ export function check(w: Working): void {
     if (w.current !== null) expect(w.place).toBe(w.current)
     expect(w.dynamic.recent.length).toBeLessThanOrEqual(KEEP_RECENT)
     expect(w.dynamic.before?.dynamic ?? null).toBeNull()
+    const { playlistId, similar } = w.dynamic
+    expect(playlistId === null).toBe(similar !== null)
+    if (similar !== null) {
+      expect(similar.seeds.length).toBeGreaterThan(0)
+      expect(similar.seeds.length).toBeLessThanOrEqual(MOST_SEEDS)
+      for (const ids of [similar.seeds, similar.skipped]) expect(new Set(ids).size).toBe(ids.length)
+    }
   }
 }
