@@ -302,7 +302,8 @@ h3 {
   flex-direction: column;
   height: 100%;
   height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0
+    env(safe-area-inset-left, 0px);
 }
 
 .fig-work {
@@ -412,7 +413,7 @@ h3 {
 .fig-nav {
   display: flex;
   flex: none;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   border-top: 1px solid var(--line);
   background: var(--paper);
 }
@@ -603,7 +604,7 @@ h3 {
 
 .fig-toast {
   position: fixed;
-  bottom: 130px;
+  bottom: calc(130px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   z-index: 30;
   translate: -50% 0;
