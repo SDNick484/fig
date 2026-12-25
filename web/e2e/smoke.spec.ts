@@ -406,6 +406,126 @@ test('an uploaded cover shows in the player, also after a reload', async ({ page
   await expectOrangeCover(page)
 })
 
+/** Waits for the end of the first scan, so that every song can be picked. */
+async function waitForScan(page: Page) {
+  const done = async () => {
+    const answer = await page.request.get('/api/library/status')
+    const status = (await answer.json()) as { state: string; lastScan: { finishedAt: number } | null }
+    return status.state === 'idle' && Boolean(status.lastScan?.finishedAt)
+  }
+  await expect.poll(done, { timeout: 30_000 }).toBe(true)
+}
+
+/** The playlist to start from: the three songs of one album, of the kind that is all Skiffle. */
+async function appendTinCups(page: Page) {
+  await show(page, 'Collection')
+  const tree = page.getByRole('list', { name: 'Collection tree' })
+  const artist = tree.getByRole('button', { name: /^Casey Lark/ })
+  await expect(artist).toBeVisible()
+  if ((await artist.getAttribute('aria-expanded')) === 'false') await artist.tap()
+  await tree.getByRole('button', { name: 'Append Tin Cups' }).tap()
+  await show(page, 'Playlist')
+  await expect(rows(page)).toHaveText([/Cup 01/, /Cup 02/, /Cup 03/])
+}
+
+async function choosePlaylistAction(page: Page, name: string) {
+  await page.getByRole('button', { name: 'More for the playlist' }).tap()
+  await page.getByRole('menuitem', { name }).tap()
+}
+
+/** No part of the app suggests the switch that cannot be used on this server. */
+async function expectNoArtistsLine(page: Page) {
+  await expect(page.getByText(/For better picks/)).toHaveCount(0)
+}
+
+test('similar songs are added, explained, and followed endlessly', async ({ page }) => {
+  await arrive(page, 'Similar')
+  await waitForScan(page)
+  await appendTinCups(page)
+  const footer = page.locator('.fig-playlist-footer')
+  const toast = page.locator('.fig-toast > div')
+
+  await test.step('add similar songs, and undo', async () => {
+    await choosePlaylistAction(page, 'Add similar songs')
+    await expect(footer).toContainText('18 tracks')
+    await expect(page.getByRole('toolbar', { name: 'Selected rows' })).toContainText('15 selected')
+    await expectNoArtistsLine(page)
+    await toast.filter({ hasText: 'Added 15 similar songs' }).getByRole('button', { name: 'Undo' }).tap()
+    await expect(footer).toContainText('3 tracks')
+    await expect(rows(page)).toHaveText([/Cup 01/, /Cup 02/, /Cup 03/])
+    await expect(page.getByRole('toolbar', { name: 'Selected rows' })).toHaveCount(0)
+  })
+
+  const bar = page.getByRole('group', { name: 'Endless playlist' })
+  await test.step('keep playing similar songs, all of the same kind', async () => {
+    await choosePlaylistAction(page, 'Keep playing similar songs')
+    await expect(bar).toContainText('Similar songs, endless')
+    // Nothing plays yet, so all 15 are still to come: the three and 12 more.
+    await expect(footer).toContainText('15 tracks')
+    await expectNoArtistsLine(page)
+    // The filter also matches the genre, and counts the rows that are out of view.
+    const filter = page.getByRole('searchbox', { name: 'Filter the playlist' })
+    await filter.fill('Skiffle')
+    await expect(page.getByText('15 of 15 tracks shown.')).toBeVisible()
+    await filter.fill('')
+  })
+
+  await test.step('keep playing through three song changes', async () => {
+    // The message stays clear of the player, and has gone by the time the songs have.
+    await press(page, 'Play')
+    // One song is added as soon as the first plays, and one at each change: 19 rows are three
+    // changes. A slow machine may look late, when there are 21.
+    await expect(footer).toContainText(/(19|20|21) tracks/, { timeout: 60_000 })
+    await press(page, 'Pause')
+    // A picked song plays by now, and 15 follow it.
+    await expect(current(page)).toContainText(/Rag \d\d/)
+    await expect(async () => {
+      const { rows, playing } = await counts(page)
+      expect(playing).toBeGreaterThanOrEqual(4)
+      expect(rows).toBe(playing + 15)
+    }).toPass()
+  })
+
+  await test.step('read why a song was picked', async () => {
+    // A message would lie over the menu on the phone.
+    await expect(toast).toHaveCount(0)
+    const why = page.getByRole('menuitem', { name: 'Why this song?' })
+    await rows(page).getByRole('button', { name: 'Actions for Cup 03' }).tap()
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible()
+    await expect(why).toHaveCount(0) // It was not picked.
+    await page.keyboard.press('Escape')
+    const playing = rows(page).filter({ has: page.locator('[aria-current="true"]') })
+    await playing.getByRole('button', { name: /^Actions for Rag/ }).tap()
+    await why.tap()
+    const sheet = page.getByRole('dialog', { name: 'Why this song?' })
+    await expect(sheet.getByRole('listitem')).toHaveText([
+      'Another song by Casey Lark.',
+      'From the same years.',
+    ])
+    await expectReadable(page, 'why this song', sheet)
+    await sheet.getByRole('button', { name: 'Close' }).tap()
+    await expect(sheet).toHaveCount(0)
+  })
+
+  await test.step('go back to the three songs', async () => {
+    await bar.getByRole('button', { name: 'More for the endless playlist' }).tap()
+    await page.getByRole('menuitem', { name: 'Go back' }).tap()
+    await expect(bar).toHaveCount(0)
+    await expect(rows(page)).toHaveText([/Cup 01/, /Cup 02/, /Cup 03/])
+  })
+
+  await test.step('the switch for similar artists says why it is off', async () => {
+    await openSettings(page, 'Similar')
+    const settings = page.getByRole('dialog', { name: 'Settings' })
+    const group = settings.getByRole('group', { name: 'Similar songs' })
+    const box = group.getByRole('checkbox', { name: 'Use similar artists from ListenBrainz' })
+    await expect(box).toBeDisabled()
+    await expect(box).not.toBeChecked()
+    await expect(box).toHaveAccessibleDescription(/Online lookups are turned off on this server/)
+    await expectReadable(page, 'the switch for similar artists', group)
+  })
+})
+
 test('text is readable in both themes', async ({ page }) => {
   await page.goto('/')
   const gate = page.getByRole('dialog')
