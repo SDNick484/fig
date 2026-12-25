@@ -1,0 +1,31 @@
+/* When the sleep timer stops the music, on the line of the position. */
+
+.fig-sleep-left {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-sleep-left > .fig-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.fig-player-about > .fig-sleep-left {
+  margin-left: auto;
+}
+
+/* On the phone, the position and the timer share the line under the song. */
+.fig-sleep-line {
+  display: flex;
+  gap: 12px;
+}
+
+.fig-sleep-line > [role='status'],
+.fig-sleep-line > .fig-player-time {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

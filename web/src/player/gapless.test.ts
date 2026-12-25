@@ -144,6 +144,17 @@ describe('the change to the next track', () => {
     expect(engine.state.value.status).toBe('loading')
   })
 
+  test('is called off at the last chance, and the track still plays to its end', async () => {
+    const { a, b, engine, advanced, ends } = await nearTheEnd(0.2)
+    engine.onEnding(() => engine.setNext(null))
+    // At the time of the change, a moment is left.
+    a.advance(0.18)
+    await vi.advanceTimersByTimeAsync(200)
+    expect([a.paused, engine.state.value.status, ends()]).toEqual([false, 'playing', 0])
+    a.finish()
+    expect([b.plays, b.src, advanced, ends()]).toEqual([[], '', [], 1])
+  })
+
   test('falls back to the first element for good when the second may not play', async () => {
     const { a, b, live, engine, advanced } = await nearTheEnd(5)
     b.refusePlay = true

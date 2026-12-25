@@ -21,6 +21,7 @@ import { createEndless, type Artists } from './endless'
 import type { Engine, EngineState, Source } from './engine'
 import { prepare, type Prepared } from './prepare'
 import { parseSaved, type Saved } from './saved'
+import { createSleep, type Sleep } from './sleep'
 import { createTrackCache, type TrackCache } from './tracks'
 import { createWaiting } from './wait'
 
@@ -68,6 +69,10 @@ export interface Player {
   pause: () => void
   /** In milliseconds. */
   seek: (ms: number) => void
+  /** The sleep timer. It belongs to this page, and nothing of it is saved or sent. */
+  readonly sleep: ReadonlySignal<Sleep>
+  /** Starts it with a number of minutes, or for the end of the song. Null turns it off. */
+  setSleep: (choice: Sleep) => void
   /** The tracks by id, for everything that shows rows. */
   readonly tracks: TrackCache
   readonly shown: ReadonlySignal<Shown | null>
@@ -89,6 +94,8 @@ export interface PlayerOptions {
   onNext?(trackId: number): void
   /** The time in milliseconds since 1970. */
   now?: () => number
+  /** Milliseconds that go on evenly when the clock of the device is changed. */
+  steady?: () => number
   random?: () => number
 }
 
@@ -163,6 +170,11 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
   let nextFailures = 0
   let lastStatus: EngineState['status'] = 'idle'
 
+  /** There was sound, or it was on its way, when that last changed. */
+  let sounding = false
+  /** The row the sleep timer stopped after, until another one starts. */
+  let sleptAfter: string | null = null
+
   // What it is built on
 
   const tracks = createTrackCache({
@@ -178,6 +190,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
   // Before the outbox and the device state, whose own listeners send what is saved here.
   const onHidden = () => {
     if (page.document.visibilityState === 'hidden') saveNow()
+    else checkSleep()
   }
   const saveNow = () => {
     save()
@@ -227,6 +240,13 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       unread.delete(init.profileId)
       return answer
     },
+  })
+
+  const sleep = createSleep({
+    now,
+    steady: options.steady ?? (() => performance.now()),
+    timers,
+    onTimer: () => checkSleep(),
   })
 
   const tracker = new ListenTracker({
@@ -435,6 +455,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
   }
 
   function start(key: string, how: How, startMs = 0, skips = how === 'next'): void {
+    sleptAfter = null
     const row = loaded.peek() // It plays on when it has left the playlist.
     const trackId = trackOf(working.peek(), key) ?? (row?.key === key ? row.source.trackId : undefined)
     if (trackId === undefined) return
@@ -462,7 +483,11 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     const answer = await ask(trackId, false, current, (message) => {
       if (current()) pending.value = { ...pending.peek()!, message }
     })
-    if (current()) batch(() => finishLoad(pending.peek()!, answer))
+    if (!current()) return
+    batch(() => {
+      checkSleep()
+      if (current()) finishLoad(pending.peek()!, answer)
+    })
   }
 
   function finishLoad(wish: Wish, answer: Prepared): void {
@@ -588,12 +613,16 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     // Opening the page is no reason to complain, or to move on.
     if (wish.how === 'resume' && !wanted.peek()) return
     sayTrouble(wish.trackId, !unplayable.has(wish.trackId))
-    const stopHere = working.peek().stopAfter === wish.key
-    set(stopHere ? change({ type: 'setStopAfter', key: null }, passed(wish)) : passed(wish))
+    const marked = working.peek().stopAfter === wish.key
+    // The song that was heard has broken off, and it was to be the last one.
+    const sleeps = wish.how === 'resume' && sleep.state.peek() === 'song'
+    set(marked ? change({ type: 'setStopAfter', key: null }, passed(wish)) : passed(wish))
     if (++failures >= MOST_FAILURES) {
       if (audible()) showToast(`${MOST_FAILURES} songs in a row could not be played.`)
       else stopForFailures()
-    } else if (stopHere) {
+    } else if (sleeps) {
+      fallAsleep()
+    } else if (marked) {
       if (!audible()) finish()
     } else if (wish.how === 'back') {
       if (!goBack()) wanted.value = audible()
@@ -635,6 +664,44 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     set(change({ type: 'setCurrent', key: null }))
   }
 
+  // The sleep timer
+
+  /**
+   * The time may be up, with nobody to say so: a locked tablet stops the timers of a page. So this
+   * is called wherever another song could start, and with what was heard until now.
+   */
+  function checkSleep(): void {
+    if (!sleep.check(sounding)) return
+    // Between two songs the last one has ended already.
+    if (pending.peek()?.how === 'auto' && !audible()) batch(fallAsleep)
+    else plan()
+  }
+
+  function fallAsleep(): void {
+    const { current } = working.peek()
+    sleep.set(null)
+    finish()
+    sleptAfter = current
+  }
+
+  /** What Play starts when no row is the current one. */
+  function firstRow(): string | null {
+    const w = working.peek()
+    if (trackOf(w, sleptAfter) !== undefined) {
+      // What would have come if the timer had not stopped the music, also with a repeat mode.
+      const key = peekNext({ ...w, current: sleptAfter }, lookup, 'ended')
+      if (key !== null) return key
+    }
+    return peekNext(w, lookup, 'button')
+  }
+
+  function setSleep(choice: Sleep): void {
+    batch(() => {
+      sleep.set(choice)
+      plan()
+    })
+  }
+
   /** Takes the song out of the player. */
   function unload(): void {
     tracker.leave(positionMs())
@@ -658,8 +725,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
   /** Works out the next row, and has it prepared if it is another one than before. */
   function plan(): void {
     const w = working.peek()
-    const key =
-      loaded.peek() && nextFailures < MOST_FAILURES ? peekNext(w, lookup, 'ended') : null
+    const follows = loaded.peek() && nextFailures < MOST_FAILURES && sleep.state.peek() !== 'song'
+    const key = follows ? peekNext(w, lookup, 'ended') : null
     if (key === (planned?.key ?? null)) return
     const held = planned?.source
     forgetNext()
@@ -703,6 +770,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
 
   // What the engine says
 
+  engine.onEnding(checkSleep)
+
   engine.onAdvance((key) =>
     batch(() => {
       const source = planned?.source
@@ -728,7 +797,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       if (stopHere) set(change({ type: 'useStopAfter' }))
       // A song chosen by hand is on its way.
       if (pending.peek()) return
-      if (stopHere) finish()
+      if (sleep.state.peek() === 'song') fallAsleep()
+      else if (stopHere) finish()
       else if (nextFailures >= MOST_FAILURES) stopForFailures()
       else goOn('ended')
     }),
@@ -801,6 +871,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     save()
     unload()
 
+    sleep.set(null)
+    sleptAfter = null
     owner = id
     undoSteps = new Undo()
     endless.forget()
@@ -968,7 +1040,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     if (row) return start(row.key, 'resume', positionMs())
     const w = working.peek()
     if (w.current !== null) return start(w.current, 'resume', resumeMs.peek())
-    const key = peekNext(w, lookup, 'button')
+    const key = firstRow()
     if (key !== null) return start(key, 'next')
     // The end was reached: from the top.
     const first = w.order.find((one) => !lookup(trackOf(w, one)!)?.missing)
@@ -1083,10 +1155,18 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       const value = read()
       untracked(() => run(value))
     })
+  // `playing` is false for a moment at the end of every song, and this is not.
+  const sound = computed(
+    () => wanted.value && (pending.value !== null || engineStatus.value !== 'failed'),
+  )
   const quality = computed(() => deviceSettings.value.quality)
   const stops = [
     follow(() => heard.value, (value) => (nowPlaying.value = value)),
     follow(() => engine.state.value, onEngine),
+    follow(() => sound.value, (now) => {
+      checkSleep()
+      sounding = now
+    }),
     follow(() => tracks.all.value, plan),
     follow(() => quality.value, () => {
       // Prepared with the old setting.
@@ -1119,6 +1199,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     play,
     pause,
     seek,
+    sleep: sleep.state,
+    setSleep,
     tracks,
     shown,
     playing,
@@ -1153,6 +1235,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       profileToken++
       drop()
       forgetNext()
+      sleep.set(null)
       endless.forget()
       tracks.forget()
       for (const stop of stops) stop()

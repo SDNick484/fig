@@ -70,8 +70,12 @@
   min-width: 0;
 }
 
-.fig-player-time {
+/* The title gives way, and the position does not. */
+.fig-player-about > .fig-player-time {
   flex: none;
+}
+
+.fig-player-time {
   font-variant-numeric: tabular-nums;
 }
 
