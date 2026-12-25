@@ -2,7 +2,7 @@
 import { vi } from 'vitest'
 import { ApiError, loginNeeded, profileId } from '../api/client'
 import type { PlayEvent, Track } from '../api/types'
-import type { RequestInit } from '../listening/outbox'
+import type { RequestInit, Timers } from '../listening/outbox'
 import { fakePage, fakeStore, timers } from '../listening/testing'
 import { track } from '../playlist/fixtures'
 import { deviceSettings } from './commands'
@@ -50,6 +50,10 @@ interface SetupOptions {
   states?: Map<number, unknown>
   /** Answers before anything else. Undefined leaves it to the usual answer. */
   handle?: (call: Call) => unknown
+  /** A second element, as on a computer. */
+  spare?: FakeAudio
+  /** For the player itself. The engine keeps the usual ones. */
+  timers?: Timers
 }
 
 export function setup(options: SetupOptions = {}) {
@@ -102,6 +106,7 @@ export function setup(options: SetupOptions = {}) {
   const blobs = { fetch: vi.fn(() => Promise.resolve(new Response('data', { status: 206 }))), made: 0 }
   const engine = createEngine({
     audio: audio.element,
+    spare: options.spare?.element,
     fetch: blobs.fetch as unknown as typeof fetch,
     createObjectURL: () => `blob:${++blobs.made}`,
     revokeObjectURL: () => {},
@@ -115,7 +120,7 @@ export function setup(options: SetupOptions = {}) {
     request,
     storage,
     page,
-    timers,
+    timers: options.timers ?? timers,
     playable: () => ['mp3', 'flac'],
   })
 

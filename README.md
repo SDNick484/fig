@@ -106,3 +106,4 @@ One line per feature, added at the end of this table.
 | Similar artists | A switch in Settings, off at first, for the whole house, lets similar songs use which artists the same people listen to. See [what is sent](docs/listenbrainz.md#similar-artists) |
 | Playlist moodbars | Each row of the playlist shows its song's moodbar, which appears by itself once the server has built it |
 | Home screen app | fig has an icon and a name of its own on the home screen of a phone or a tablet, and can open without the browser's bars. See [docs/home-screen.md](docs/home-screen.md) |
+| Sleep timer | The music stops by itself after 15 to 60 minutes, once the song that plays has ended, or at the end of this song. On a phone, the button is under the playlist |

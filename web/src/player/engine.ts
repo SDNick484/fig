@@ -38,6 +38,8 @@ export interface Engine {
   play(): void
   pause(): void
   seek(ms: number): void
+  /** The track is over now: the last chance to say with setNext what follows. */
+  onEnding(callback: () => void): void
   /** Moved to the next one by itself. */
   onAdvance(callback: (rowKey: string) => void): void
   /** Ended with no next one. The engine is then idle. */
@@ -104,6 +106,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
     revokeObjectURL,
     onHeld: () => gapless?.prepare(preloader.blobUrl),
   })
+  const endingCallbacks: (() => void)[] = []
   const advanceCallbacks: ((rowKey: string) => void)[] = []
   const endCallbacks: (() => void)[] = []
   const undecodableCallbacks: ((source: Source) => void)[] = []
@@ -237,6 +240,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
 
   function finish(): void {
     cancelSwitch()
+    for (const callback of endingCallbacks) callback()
     const next = preloader.source
     if (next) {
       wanted = true
@@ -307,8 +311,10 @@ export function createEngine(options: EngineOptions = {}): Engine {
     switchTimer = timers.setTimeout(() => {
       switchTimer = null
       if (!running() || broken || audio.paused || audio.seeking) return
-      if (!gapless?.ready(preloader.blobUrl)) return
-      if ((knownDuration() ?? Infinity) - audio.currentTime <= EARLY_S) finish()
+      if ((knownDuration() ?? Infinity) - audio.currentTime > EARLY_S) return
+      // If nothing is to follow any more, the track plays its last moment, and `ended` comes.
+      for (const callback of endingCallbacks) callback()
+      if (gapless?.ready(preloader.blobUrl)) finish()
     }, left * 1000)
   }
 
@@ -636,6 +642,9 @@ export function createEngine(options: EngineOptions = {}): Engine {
       update({ positionMs: Math.round(lastTime * 1000) })
     },
 
+    onEnding(callback) {
+      endingCallbacks.push(callback)
+    },
     onAdvance(callback) {
       advanceCallbacks.push(callback)
     },

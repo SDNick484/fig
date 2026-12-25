@@ -64,3 +64,4 @@ export const SettingsIcon = lined(
 export const PersonIcon = lined('M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7')
 export const UndoIcon = lined('M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-2')
 export const RefreshIcon = lined('M20 11a8 8 0 1 0-2.300 6.700M20 4v7h-7')
+export const MoonIcon = lined('M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z')
