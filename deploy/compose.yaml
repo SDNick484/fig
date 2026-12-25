@@ -6,7 +6,7 @@ name: fig
 services:
   fig:
     # A release, never latest. `git checkout` of a newer tag brings a newer line.
-    image: ghcr.io/sdnick484/fig:0.3.0
+    image: ghcr.io/sdnick484/fig:0.4.0
     env_file: fig.env
     ports:
       - "${FIG_BIND_ADDRESS:-127.0.0.1}:8080:8080"
@@ -38,7 +38,7 @@ services:
   # fig's FIG_ALLOWED_HOSTS must include "fig", the name this service calls fig by.
   fig-mcp:
     profiles: [mcp]
-    image: ghcr.io/sdnick484/fig-mcp:0.3.0
+    image: ghcr.io/sdnick484/fig-mcp:0.4.0
     # Only what this service needs, and not all of fig.env. Empty while it is off.
     environment:
       FIG_URL: http://fig:8080
