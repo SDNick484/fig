@@ -75,6 +75,8 @@ export function createEndless(options: EndlessOptions): Endless {
     const owner = options.owner()
     if (w.dynamic === null || owner === null) return
     const { playlistId, name, recent } = w.dynamic
+    // A list of similar songs. Nothing asks for those yet.
+    if (playlistId === null) return
     const mine = ++token
     // Refill takes the place of a top-up that is on its way.
     again = asking

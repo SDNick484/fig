@@ -107,7 +107,7 @@ interface Loaded {
 
 const EDITS: Action['type'][] = [
   'append', 'insert', 'insertAfterCurrent', 'replace', 'remove', 'move', 'sort', 'clear',
-  'startDynamic', 'refill', 'stopDynamic', 'goBack',
+  'startDynamic', 'startSimilar', 'addSimilar', 'refill', 'stopDynamic', 'goBack',
 ]
 const ACTIVE: EngineState['status'][] = ['loading', 'playing', 'stalled']
 
@@ -236,9 +236,10 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
       return ids.filter((id) => id !== undefined)
     },
     add(trackIds, refill) {
-      if (!refill) return set(change({ type: 'topUp', trackIds }), false)
+      const picks = trackIds.map((trackId) => ({ trackId }))
+      if (!refill) return set(change({ type: 'topUp', picks }), false)
       const before = working.peek()
-      const next = change({ type: 'refill', trackIds, keep: pending.peek()?.key })
+      const next = change({ type: 'refill', picks, keep: pending.peek()?.key })
       if (next === before) return
       undoSteps.push(before)
       set(next, false)

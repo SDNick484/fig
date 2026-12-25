@@ -19,10 +19,15 @@
 //   { type: 'markSaved', loadedFrom, trackIds } after Save and Save as, with the track IDs that were saved
 //   { type: 'restore', snapshot }               undo: bring back what Undo.undo() returned
 //   { type: 'startDynamic', playlistId, name, trackIds }  replace the rows with an endless list, and keep them in `before`
-//   { type: 'topUp', trackIds }                 the endless list adds rows at the end
-//   { type: 'refill', trackIds, keep? }         the endless list has other rows in place of the upcoming ones, but for `keep`
+//   { type: 'startSimilar', name, picks }       make the list endless with songs similar to its own: it keeps its rows
+//   { type: 'addSimilar', picks }               add rows that fig picked at the end, once
+//   { type: 'topUp', picks }                    the endless list adds rows at the end
+//   { type: 'refill', picks, keep? }            the endless list has other rows in place of the upcoming ones, but for `keep`
 //   { type: 'stopDynamic' }                     keep the rows as a normal playlist
 //   { type: 'goBack' }                          bring back the playlist the endless list replaced
+//
+// Rows from append, insertAfterCurrent, and insert are added by hand. In a list of similar songs
+// they become starting songs. Rows from picks never do.
 //
 // While the list is endless (see dynamic.ts), sort leaves the played rows and the current one alone,
 // move and insert put nothing new above the current row, which itself stays where it is,
@@ -30,13 +35,20 @@
 import type { Track } from '../api/types'
 import type { LoadedFrom } from '../player/commands'
 import {
-  addRecent, catchUp, placeAt, recentAfterUndo, rowsWhenStarted, tooOld, upcomingIds,
+  addRecent, catchUp, inPlayOrder, joinSeeds, placeAt, recentAfterUndo, rowsWhenStarted, startingSongs, tooOld,
+  upcomingIds,
 } from './dynamic'
-import type { Dynamic } from './dynamic'
+import type { Dynamic, Similar } from './dynamic'
 import { mergeShuffled, playsAfterWrap, shuffledOrder } from './order'
 
-export interface Row { key: string; trackId: number }
-export type { Dynamic, LoadedFrom }
+/** Why fig picked a song: `name` is the starting artist, or the genre. */
+export type Reason =
+  | { kind: 'similarArtist' | 'sameArtist' | 'genre'; name: string }
+  | { kind: 'years' | 'playlist' | 'sitting' }
+/** A song that fig picked, with at most two reasons, the strongest first. */
+export interface Pick { trackId: number; why?: Reason[] }
+export interface Row { key: string; trackId: number; why?: Reason[] }
+export type { Dynamic, LoadedFrom, Similar }
 export type Repeat = 'off' | 'track' | 'album' | 'playlist'
 export type Shuffle = 'off' | 'tracks' | 'albums'
 export type SortColumn =
@@ -79,8 +91,10 @@ export type Action =
   | { type: 'markSaved'; loadedFrom: LoadedFrom; trackIds: number[] }
   | { type: 'restore'; snapshot: Working }
   | { type: 'startDynamic'; playlistId: number; name: string; trackIds: number[] }
-  | { type: 'topUp'; trackIds: number[] }
-  | { type: 'refill'; trackIds: number[]; keep?: string }
+  | { type: 'startSimilar'; name: string; picks: Pick[] }
+  | { type: 'addSimilar'; picks: Pick[] }
+  | { type: 'topUp'; picks: Pick[] }
+  | { type: 'refill'; picks: Pick[]; keep?: string }
   | { type: 'stopDynamic' }
   | { type: 'goBack' }
 
@@ -103,18 +117,31 @@ export function isChanged(w: Working): boolean {
   return w.rows.length !== w.savedIds.length || w.rows.some((row, i) => row.trackId !== w.savedIds[i])
 }
 
-function newRows(taken: Row[], trackIds: number[], random: () => number): Row[] {
+const asPicks = (trackIds: number[]): Pick[] => trackIds.map((trackId) => ({ trackId }))
+
+/** The picks that are not in `there`, each once. */
+function newPicks(picks: Pick[], there: number[]): Pick[] {
+  const seen = new Set(there)
+  return picks.filter(({ trackId }) => {
+    if (seen.has(trackId)) return false
+    seen.add(trackId)
+    return true
+  })
+}
+
+function newRows(taken: Row[], picks: Pick[], random: () => number): Row[] {
   const used = new Set(taken.map((row) => row.key))
   let clash = 0
-  return trackIds.map((trackId) => {
+  return picks.map(({ trackId, why }) => {
     let key = Math.floor(random() * 2 ** 52).toString(36)
     while (used.has(key)) key = `${key.split('.')[0]!}.${(clash++).toString(36)}`
     used.add(key)
-    return { key, trackId }
+    return why?.length ? { key, trackId, why } : { key, trackId }
   })
 }
 
 const keysOf = (rows: Row[]): string[] => rows.map((row) => row.key)
+const idsOf = (songs: Pick[]): number[] => songs.map((song) => song.trackId)
 
 /** Gives the state new rows, with the order they imply when shuffle is off. */
 function withRows(w: Working, rows: Row[], shuffledKeys: () => string[]): Working {
@@ -124,13 +151,13 @@ function withRows(w: Working, rows: Row[], shuffledKeys: () => string[]): Workin
 /** `where`: 'next' is after the current row. Otherwise the row to add before, or null for the end. */
 function add(
   w: Working,
-  trackIds: number[],
+  picks: Pick[],
   where: 'next' | { before: string | null },
   info: TrackLookup,
   random: () => number,
 ): Working {
-  if (trackIds.length === 0) return w
-  const added = newRows(w.rows, trackIds, random)
+  if (picks.length === 0) return w
+  const added = newRows(w.rows, picks, random)
   const anchor = w.current ?? w.place
   const next = where === 'next'
   let at = w.rows.length
@@ -148,8 +175,24 @@ function add(
   })
 }
 
+function addByHand(
+  w: Working,
+  trackIds: number[],
+  where: 'next' | { before: string | null },
+  info: TrackLookup,
+  random: () => number,
+): Working {
+  const next = add(w, asPicks(trackIds), where, info, random)
+  return next === w ? w : { ...next, dynamic: joinSeeds(w.dynamic, trackIds) }
+}
+
+/** Songs that fig picked, once. An endless list does not count them as its own. */
+function addSimilar(w: Working, picks: Pick[], info: TrackLookup, random: () => number): Working {
+  return add(w, newPicks(picks, idsOf(w.rows)), { before: null }, info, random)
+}
+
 /** The modes the listener chose: an endless list only borrows them. */
-function ownModes(w: Working): Pick<Working, 'repeat' | 'shuffle'> {
+function ownModes(w: Working): { repeat: Repeat; shuffle: Shuffle } {
   const { repeat, shuffle } = w.dynamic?.before ?? w
   return { repeat, shuffle }
 }
@@ -161,7 +204,7 @@ function replace(
   info: TrackLookup,
   random: () => number,
 ): Working {
-  const rows = newRows(w.rows, trackIds, random)
+  const rows = newRows(w.rows, asPicks(trackIds), random)
   const fresh: Working = {
     ...emptyWorking(),
     ...ownModes(w),
@@ -318,6 +361,9 @@ function setCurrent(
  * The modes come from the snapshot too if the step started or ended an endless list.
  */
 function restore(w: Working, snapshot: Working, info: TrackLookup, random: () => number): Working {
+  if (w.dynamic === null && snapshot.dynamic?.before?.rows === w.rows) {
+    return returnToEndless(w, snapshot, snapshot.dynamic.before, info, random)
+  }
   const known = new Set(keysOf(snapshot.rows))
   const present = new Set(keysOf(w.rows))
   const returning = (key: string) => !present.has(key)
@@ -327,7 +373,10 @@ function restore(w: Working, snapshot: Working, info: TrackLookup, random: () =>
   const current = w.current === null ? snapshot.current : has(w.current) ? w.current : null
   // A removal may have moved the place back. Unless the order has gone on since, undo that too.
   const movedBack = snapshot.place !== null && returning(snapshot.place) && w.place !== w.current
-  const place = has(w.place) && !movedBack ? w.place : snapshot.place
+  // The start of a list of similar songs keeps the rows, but may move the place and shorten the history.
+  const started = w.dynamic !== null && snapshot.dynamic === null
+  const unmoved = movedBack || (started && w.current === snapshot.current)
+  const place = has(w.place) && !unmoved ? w.place : snapshot.place
   const stillQueued = new Set(w.queue)
   const queue = snapshot.queue.filter((key) => returning(key) || stillQueued.has(key))
   const queued = new Set(queue)
@@ -336,7 +385,8 @@ function restore(w: Working, snapshot: Working, info: TrackLookup, random: () =>
   if (stopAfter === null && snapshot.stopAfter !== null && returning(snapshot.stopAfter)) {
     stopAfter = snapshot.stopAfter
   }
-  const history = w.history.filter(has)
+  const earlier = started ? snapshot.history : []
+  const history = [...earlier, ...w.history.filter((key) => has(key) && !earlier.includes(key))]
   const modes = (w.dynamic === null) === (snapshot.dynamic === null) ? w : snapshot
   // A save made since the snapshot stays.
   const saved = w.loadedFrom !== null && w.loadedFrom.playlistId === snapshot.loadedFrom?.playlistId ? w : snapshot
@@ -363,43 +413,96 @@ function restore(w: Working, snapshot: Working, info: TrackLookup, random: () =>
   )
 }
 
+/**
+ * Undo of Go back. The endless list returns with its own marks and modes: those of `w` belong to
+ * the playlist `earlier`, which may have rows in common with it. What has started since starts in
+ * the endless list too.
+ */
+function returnToEndless(
+  w: Working,
+  snapshot: Working,
+  earlier: Working,
+  info: TrackLookup,
+  random: () => number,
+): Working {
+  const known = new Set(keysOf(snapshot.rows))
+  const before = new Set([...earlier.history, earlier.current])
+  const started = [...w.history.filter((key) => !before.has(key)), ...(w.current === null ? [] : [w.current])]
+    .filter((key) => known.has(key))
+  if (started.length === 0) return { ...snapshot, current: w.current === null ? snapshot.current : null }
+  const start = (state: Working, key: string | null) => setCurrent(state, key, false, undefined, info, random)
+  const next = started.reduce(start, snapshot)
+  return next.current === w.current ? next : start(next, null)
+}
+
 function startDynamic(
   w: Working,
   { playlistId, name, trackIds }: Extract<Action, { type: 'startDynamic' }>,
   random: () => number,
 ): Working {
   if (trackIds.length === 0) return w
-  const rows = newRows(w.rows, trackIds, random)
+  const rows = newRows(w.rows, asPicks(trackIds), random)
   return {
     ...emptyWorking(),
     rows,
     order: keysOf(rows),
     repeat: w.repeat === 'track' ? 'track' : 'off',
-    dynamic: { playlistId, name, recent: addRecent([], trackIds), before: w.dynamic ? w.dynamic.before : w },
+    dynamic: {
+      playlistId, similar: null, name, recent: addRecent([], trackIds), before: w.dynamic ? w.dynamic.before : w,
+    },
+  }
+}
+
+/** The rows, what plays, and the marks stay, and the picks come after them. */
+function startSimilar(
+  w: Working,
+  { name, picks }: Extract<Action, { type: 'startSimilar' }>,
+  info: TrackLookup,
+  random: () => number,
+): Working {
+  const ids = idsOf(w.rows)
+  const songs = newPicks(picks, ids)
+  if (ids.length === 0 || songs.length === 0) return w
+  const from: Working = w.dynamic === null ? { ...w, ...inPlayOrder(w, info) } : w
+  const rows = [...from.rows, ...newRows(from.rows, songs, random)]
+  return {
+    ...from,
+    rows,
+    order: keysOf(rows),
+    repeat: w.repeat === 'track' ? 'track' : 'off',
+    shuffle: 'off',
+    loadedFrom: null,
+    savedIds: [],
+    dynamic: {
+      playlistId: null,
+      similar: { seeds: startingSongs(ids), skipped: [] },
+      name,
+      recent: addRecent([], idsOf(songs)),
+      before: w.dynamic ? w.dynamic.before : w,
+    },
   }
 }
 
 /** What the server picked goes to the end, but for what plays or is upcoming by now. */
-function topUp(w: Working, trackIds: number[], random: () => number): Working {
+function topUp(w: Working, picks: Pick[], random: () => number): Working {
   if (w.dynamic === null) return w
-  const there = new Set(upcomingIds(w))
-  const picks = [...new Set(trackIds)].filter((id) => !there.has(id))
-  if (picks.length === 0) return w
-  const rows = [...w.rows, ...newRows(w.rows, picks, random)]
+  const songs = newPicks(picks, upcomingIds(w))
+  if (songs.length === 0) return w
+  const rows = [...w.rows, ...newRows(w.rows, songs, random)]
   return {
     ...w,
     rows,
     order: keysOf(rows),
-    dynamic: { ...w.dynamic, recent: addRecent(w.dynamic.recent, picks) },
+    dynamic: { ...w.dynamic, recent: addRecent(w.dynamic.recent, idsOf(songs)) },
   }
 }
 
 /** Without a pick to put in their place, the upcoming rows stay. */
-function refill(w: Working, trackIds: number[], keep: string | undefined, random: () => number): Working {
+function refill(w: Working, picks: Pick[], keep: string | undefined, random: () => number): Working {
   if (w.dynamic === null) return w
   const upcoming = keysOf(w.rows.slice(placeAt(w) + 1)).filter((key) => key !== keep)
   const without = remove(w, upcoming)
-  const filled = topUp(without, trackIds, random)
+  const filled = topUp(without, picks, random)
   return filled === without ? w : filled
 }
 
@@ -419,11 +522,11 @@ function stopDynamic(w: Working, info: TrackLookup, random: () => number): Worki
 export function apply(w: Working, a: Action, info: TrackLookup, random: () => number): Working {
   switch (a.type) {
     case 'append':
-      return add(w, a.trackIds, { before: null }, info, random)
+      return addByHand(w, a.trackIds, { before: null }, info, random)
     case 'insertAfterCurrent':
-      return add(w, a.trackIds, 'next', info, random)
+      return addByHand(w, a.trackIds, 'next', info, random)
     case 'insert':
-      return add(w, a.trackIds, { before: a.before }, info, random)
+      return addByHand(w, a.trackIds, { before: a.before }, info, random)
     case 'replace':
       return replace(w, a.trackIds, a.loadedFrom, info, random)
     case 'remove':
@@ -463,10 +566,14 @@ export function apply(w: Working, a: Action, info: TrackLookup, random: () => nu
       return restore(w, a.snapshot, info, random)
     case 'startDynamic':
       return startDynamic(w, a, random)
+    case 'startSimilar':
+      return startSimilar(w, a, info, random)
+    case 'addSimilar':
+      return addSimilar(w, a.picks, info, random)
     case 'topUp':
-      return topUp(w, a.trackIds, random)
+      return topUp(w, a.picks, random)
     case 'refill':
-      return refill(w, a.trackIds, a.keep, random)
+      return refill(w, a.picks, a.keep, random)
     case 'stopDynamic':
       return stopDynamic(w, info, random)
     case 'goBack':

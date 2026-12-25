@@ -1,4 +1,5 @@
-// The endless list: a smart playlist that is topped up while it plays.
+// The endless list: a smart playlist, or songs similar to those of a playlist, that is topped up
+// while it plays.
 //
 // Its rows are the played ones, the one playing, and the upcoming ones, in this order, and `place`
 // is the last row that started. Shuffle is off and repeat is off or track, so the play order is
@@ -10,9 +11,23 @@ import type { Row, TrackLookup, Working } from './working'
 export const KEEP_PLAYED = 5
 export const KEEP_UPCOMING = 15
 export const KEEP_RECENT = 1000
+/** The most starting songs that the server takes. */
+export const MOST_SEEDS = 500
+/** How many songs Add similar songs adds. */
+export const ADD_SIMILAR = 15
+
+/** What the songs of an endless list are similar to. */
+export interface Similar {
+  /** The starting songs, each once: those of the playlist, and those added by hand since. */
+  seeds: number[]
+  /** The songs that the list added and the listener skipped, each once. */
+  skipped: number[]
+}
 
 export interface Dynamic {
-  playlistId: number
+  /** The smart playlist. Null when `similar` is set. */
+  playlistId: number | null
+  similar: Similar | null
   name: string
   /** The tracks the list has added, each once, by when it was added last. The oldest is first. */
   recent: number[]
@@ -40,6 +55,49 @@ export function upcomingIds(w: Working): number[] {
 export function addRecent(recent: number[], added: number[]): number[] {
   const again = new Set(added)
   return [...recent.filter((id) => !again.has(id)), ...again].slice(-KEEP_RECENT)
+}
+
+/** `count` of the items, evenly spread and in the same order, or all if there are no more. */
+function evenly<T>(items: T[], count: number): T[] {
+  if (items.length <= count) return items
+  return Array.from({ length: count }, (_, i) => items[Math.floor(((i + 0.5) * items.length) / count)]!)
+}
+
+export function startingSongs(trackIds: number[]): number[] {
+  return evenly([...new Set(trackIds)], MOST_SEEDS)
+}
+
+/** Songs added by hand are starting songs too. If there are too many, the earlier ones make room. */
+export function joinSeeds(dynamic: Dynamic | null, trackIds: number[]): Dynamic | null {
+  if (!dynamic?.similar) return dynamic
+  const { seeds } = dynamic.similar
+  const there = new Set(seeds)
+  const added = startingSongs(trackIds.filter((id) => !there.has(id)))
+  if (added.length === 0) return dynamic
+  return { ...dynamic, similar: { ...dynamic.similar, seeds: [...evenly(seeds, MOST_SEEDS - added.length), ...added] } }
+}
+
+/**
+ * A normal playlist as the start of an endless list. Its rows take the order they play in, so
+ * that the ones after the current row are the upcoming ones, and the history only goes up the rows.
+ */
+export function inPlayOrder(w: Working, info: TrackLookup): Pick<Working, 'rows' | 'order' | 'place' | 'history'> {
+  const byKey = new Map(w.rows.map((row) => [row.key, row]))
+  const ordered = { ...w, rows: w.shuffle === 'off' ? w.rows : w.order.map((key) => byKey.get(key)!) }
+  // A queued row that plays is not where the order goes on from. Here it is.
+  const rows = w.current === null ? ordered.rows : rowsWhenStarted(ordered, w.current, info)
+  const order = rows.map((row) => row.key)
+  const place = w.current ?? w.place
+
+  const index = new Map(order.map((key, i) => [key, i]))
+  let above = place === null ? 0 : index.get(place)! + (w.current === null ? 1 : 0)
+  const history: string[] = []
+  for (const key of [...w.history].reverse()) {
+    if (index.get(key)! >= above) continue
+    above = index.get(key)!
+    history.unshift(key)
+  }
+  return { rows, order, place, history }
 }
 
 /** The rows once `key` starts: it follows the row that started before it. */
@@ -107,5 +165,10 @@ export function recentAfterUndo(snapshot: Working, dynamic: Dynamic, w: Working)
     return found < 0
   })
   const added = since < 0 ? [] : w.dynamic.recent.slice(since).filter((id) => !unheard.has(id))
-  return { ...dynamic, recent: addRecent(dynamic.recent, added) }
+  // A skip is no step to undo.
+  const similar = dynamic.similar && {
+    ...dynamic.similar,
+    skipped: addRecent(dynamic.similar.skipped, w.dynamic.similar?.skipped ?? []),
+  }
+  return { ...dynamic, similar, recent: addRecent(dynamic.recent, added) }
 }

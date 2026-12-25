@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test } from 'vitest'
-import { check, freeze, library, player, seeded, track } from './fixtures'
+import { check, freeze, library, picks, player, seeded, track } from './fixtures'
 import { peekNext, previous } from './order'
 import { Undo } from './undo'
 import { emptyWorking } from './working'
@@ -26,6 +26,7 @@ test.each([1, 2, 3])('random actions keep the invariants (seed %i)', (seed) => {
     const edits: (() => Action)[] = [
       () => ({ type: 'append', trackIds: ids() }),
       () => ({ type: 'insertAfterCurrent', trackIds: ids() }),
+      () => ({ type: 'addSimilar', picks: picks(ids(), [{ kind: 'genre', name: 'Rock' }]) }),
       () => ({ type: 'remove', keys: some() }),
       () => ({ type: 'move', keys: some(), before: random() < 0.2 ? null : one() }),
       () => ({ type: 'sort', by: pick(['title', 'album', 'length'] as const), descending: random() < 0.5 }),
@@ -38,8 +39,8 @@ test.each([1, 2, 3])('random actions keep the invariants (seed %i)', (seed) => {
       () => ({ type: 'setShuffle', shuffle: pick(['off', 'tracks', 'albums'] as const) }),
       () => ({ type: 'setCurrent', key: one() }),
       () => ({ type: 'setCurrent', key: peekNext(w, info, pick(['ended', 'button'] as const)) }),
-      () => ({ type: 'topUp', trackIds: ids() }),
-      () => ({ type: 'refill', trackIds: ids() }),
+      () => ({ type: 'topUp', picks: picks(ids(), [{ kind: 'years' }]) }),
+      () => ({ type: 'refill', picks: picks(ids()) }),
       () => {
         const back = previous(w, 0)
         return { type: 'setCurrent', key: back?.row ?? null, back: true }
@@ -52,7 +53,8 @@ test.each([1, 2, 3])('random actions keep the invariants (seed %i)', (seed) => {
     else if (roll < 0.03) {
       undo.push(w)
       const start = { type: 'startDynamic', playlistId: 1 + below(2), name: 'Any', trackIds: ids() } as const
-      action = pick<Action>([start, start, { type: 'stopDynamic' }, { type: 'goBack' }])
+      const similar = { type: 'startSimilar', name: 'Any', picks: picks(ids()) } as const
+      action = pick<Action>([start, start, similar, similar, { type: 'stopDynamic' }, { type: 'goBack' }])
     } else if (roll < 0.08) {
       const snapshot = undo.undo()
       action = snapshot ? { type: 'restore', snapshot } : { type: 'useStopAfter' }

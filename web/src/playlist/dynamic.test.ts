@@ -2,19 +2,52 @@
 import { describe, expect, test } from 'vitest'
 import { parseSaved } from '../player/saved'
 import { KEEP_PLAYED, KEEP_RECENT, KEEP_UPCOMING, missingUpcoming, placeAt, upcomingIds } from './dynamic'
-import { check, freeze, key, library, orderIds, player, rowIds, seeded, track, trackOf } from './fixtures'
+import { check, freeze, key, library, orderIds, picks, player, rowIds, seeded, track, trackOf } from './fixtures'
 import { peekNext, previous } from './order'
 import { Undo } from './undo'
 import { emptyWorking } from './working'
-import type { Action, Working } from './working'
+import type { Action, TrackLookup, Working } from './working'
 
 const source = { playlistId: 7, name: 'Road trip', revision: 1 }
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
-const start = (trackIds: number[], playlistId = 3): Action =>
-  ({ type: 'startDynamic', playlistId, name: 'Never played', trackIds })
 
-function setup(tracks = range(1, 200).map((id) => track(id))) {
-  const p = player(library(tracks))
+/** An action, or a few that depend on the rows. */
+type Step = Action | ((w: Working, run: (w: Working, action: Action) => Working) => Working)
+
+/** Runs steps as well as actions. */
+function stepper(info: TrackLookup, seed?: number) {
+  const p = player(info, seed)
+  const run = (w: Working, ...steps: Step[]): Working =>
+    steps.reduce((state, step) => (typeof step === 'function' ? step(state, p.run) : p.run(state, step)), w)
+  return { ...p, run }
+}
+
+/** The song that a similar list starts from when there is no other. It is in no library. */
+const SEED = 5000
+
+/** The two sources of an endless list. Everything in describe.each(KINDS) holds for both. */
+const KINDS = [
+  {
+    kind: 'smart',
+    start: (trackIds: number[], playlistId = 3): Step =>
+      ({ type: 'startDynamic', playlistId, name: 'Never played', trackIds }),
+    source: (playlistId: number): object => ({ playlistId, similar: null }),
+  },
+  {
+    kind: 'similar',
+    // It keeps the rows. Without them it is in the state that a smart one starts in.
+    start: (trackIds: number[]): Step => (w, run) => {
+      const from = w.rows.length ? w : run(w, { type: 'append', trackIds: [SEED] })
+      const started = run(from, { type: 'startSimilar', name: 'Never played', picks: picks(trackIds) })
+      return started === from ? w : run(started, { type: 'remove', keys: from.order })
+    },
+    source: (): object => ({ playlistId: null, similar: { skipped: [] } }),
+  },
+]
+type Kind = (typeof KINDS)[number]
+
+const setupFor = ({ start }: Kind) => function setup(tracks = range(1, 200).map((id) => track(id))) {
+  const p = stepper(library(tracks))
   /** The key of the first row with this track. */
   const at = (w: Working, id: number) => w.rows.find((row) => row.trackId === id)!.key
   const play = (w: Working, ...ids: number[]) =>
@@ -39,7 +72,9 @@ function setup(tracks = range(1, 200).map((id) => track(id))) {
 const current = (w: Working) => trackOf(w, w.current)
 const modes = (w: Working) => [w.shuffle, w.repeat]
 
-describe('starting', () => {
+describe.each(KINDS)('starting ($kind)', (one) => {
+  const setup = setupFor(one)
+  const { start, source: from } = one
   test('replaces the rows, turns the modes off, and keeps the earlier state', () => {
     const { run, normal } = setup()
     const before = normal()
@@ -48,7 +83,7 @@ describe('starting', () => {
     expect(w).toMatchObject({
       current: null, place: null, queue: [], history: [], stopAfter: null, shuffle: 'off', repeat: 'off',
       loadedFrom: null, savedIds: [],
-      dynamic: { playlistId: 3, name: 'Never played', recent: [1, 2, 3] },
+      dynamic: { ...from(3), name: 'Never played', recent: [1, 2, 3] },
     })
     expect(w.dynamic!.before).toBe(before)
   })
@@ -63,7 +98,7 @@ describe('starting', () => {
     const { run, normal } = setup()
     const before = normal()
     const w = run(before, start([1, 2]), start([5, 6], 4))
-    expect(w.dynamic).toMatchObject({ playlistId: 4, recent: [5, 6] })
+    expect(w.dynamic).toMatchObject({ ...from(4), recent: [5, 6] })
     expect(w.dynamic!.before).toBe(before)
   })
 
@@ -74,7 +109,8 @@ describe('starting', () => {
   })
 })
 
-describe('a song starts', () => {
+describe.each(KINDS)('a song starts ($kind)', (one) => {
+  const setup = setupFor(one)
   test('the next one stays in its place, and played rows over 5 leave from the top', () => {
     const { endless, play } = setup()
     const w = play(endless(...range(1, 10)), 2, 3, 4, 5, 6)
@@ -184,7 +220,9 @@ describe('a song starts', () => {
   })
 })
 
-describe('topping up', () => {
+describe.each(KINDS)('topping up ($kind)', (one) => {
+  const setup = setupFor(one)
+  const { start } = one
   test('missingUpcoming is 15 less the rows after the current one, and never negative', () => {
     const { endless, list, run, next } = setup()
     expect(missingUpcoming(list(1))).toBe(0)
@@ -203,7 +241,7 @@ describe('topping up', () => {
       endless(1, 2),
       { type: 'append', trackIds: [50] },
       { type: 'insertAfterCurrent', trackIds: [51] },
-      { type: 'topUp', trackIds: [3, 4] },
+      { type: 'topUp', picks: picks([3, 4]) },
     )
     expect(rowIds(w)).toEqual([1, 51, 2, 50, 3, 4])
     expect(w.dynamic!.recent).toEqual([1, 2, 3, 4])
@@ -214,15 +252,15 @@ describe('topping up', () => {
     const { endless, run, play } = setup()
     const w = run(play(endless(1, 2, 3), 2), { type: 'append', trackIds: [50] })
     expect(upcomingIds(w)).toEqual([2, 3, 50])
-    const more = run(w, { type: 'topUp', trackIds: [50, 2, 1, 9] })
+    const more = run(w, { type: 'topUp', picks: picks([50, 2, 1, 9]) })
     expect(rowIds(more)).toEqual([1, 2, 3, 50, 1, 9])
     expect(more.dynamic!.recent).toEqual([2, 3, 1, 9])
-    expect(run(w, { type: 'topUp', trackIds: [2, 50] })).toBe(w)
+    expect(run(w, { type: 'topUp', picks: picks([2, 50]) })).toBe(w)
   })
 
   test('remembers the last 1,000', () => {
     const { endless, run } = setup()
-    const w = run(endless(1, 2, 3), { type: 'topUp', trackIds: range(4, 1002) })
+    const w = run(endless(1, 2, 3), { type: 'topUp', picks: picks(range(4, 1002)) })
     expect(w.dynamic!.recent).toEqual(range(3, 1002))
     expect(w.dynamic!.recent).toHaveLength(KEEP_RECENT)
     expect(run(emptyWorking(), start(range(1, 1001))).dynamic!.recent).toEqual(range(2, 1001))
@@ -232,7 +270,7 @@ describe('topping up', () => {
     const { endless, play, run, at } = setup()
     let w = play(endless(1, 2, 3, 4), 2)
     w = run(w, { type: 'append', trackIds: [50] }, { type: 'toggleQueue', keys: [at(w, 4)] })
-    const filled = run(w, { type: 'refill', trackIds: [8, 2, 9] })
+    const filled = run(w, { type: 'refill', picks: picks([8, 2, 9]) })
     expect(rowIds(filled)).toEqual([1, 2, 8, 9])
     expect([current(filled), filled.queue, filled.dynamic!.recent]).toEqual([2, [], [1, 2, 3, 4, 8, 9]])
     check(filled)
@@ -241,12 +279,13 @@ describe('topping up', () => {
   test('refill without a pick keeps the upcoming rows', () => {
     const { endless, run } = setup()
     const w = endless(1, 2, 3)
-    expect(run(w, { type: 'refill', trackIds: [] })).toBe(w)
-    expect(run(w, { type: 'refill', trackIds: [1] })).toBe(w)
+    expect(run(w, { type: 'refill', picks: picks([]) })).toBe(w)
+    expect(run(w, { type: 'refill', picks: picks([1]) })).toBe(w)
   })
 })
 
-describe('while it is endless', () => {
+describe.each(KINDS)('while it is endless ($kind)', (one) => {
+  const setup = setupFor(one)
   test('setShuffle does nothing, and setRepeat takes only off and track', () => {
     const { endless, run } = setup()
     const w = endless(1, 2)
@@ -272,7 +311,9 @@ describe('while it is endless', () => {
   })
 })
 
-describe('ending', () => {
+describe.each(KINDS)('ending ($kind)', (one) => {
+  const setup = setupFor(one)
+  const { start } = one
   const playing = () => {
     const p = setup()
     const before = p.normal()
@@ -324,13 +365,14 @@ describe('ending', () => {
   test('on a normal playlist the actions do nothing', () => {
     const { run, before } = playing()
     const actions: Action[] = [
-      { type: 'topUp', trackIds: [1] }, { type: 'refill', trackIds: [1] }, { type: 'stopDynamic' }, { type: 'goBack' },
+      { type: 'topUp', picks: picks([1]) }, { type: 'refill', picks: picks([1]) }, { type: 'stopDynamic' }, { type: 'goBack' },
     ]
     for (const action of actions) expect(run(before, action)).toBe(before)
   })
 })
 
-describe('moving and adding by hand', () => {
+describe.each(KINDS)('moving and adding by hand ($kind)', (one) => {
+  const setup = setupFor(one)
   const five = () => {
     const p = setup()
     return { ...p, w: p.play(p.endless(1, 2, 3, 4, 5, 6), 2, 3) }
@@ -374,12 +416,14 @@ describe('moving and adding by hand', () => {
     const w = play(endless(...range(1, 12)), ...range(2, 6))
     const kept = run(w, { type: 'setCurrent', key: at(w, 7), keep: key(w, 0) })
     expect(rowIds(kept)).toEqual([1, ...range(3, 12)])
-    const filled = run(w, { type: 'refill', trackIds: [50, 9, 51], keep: at(w, 9) })
+    const filled = run(w, { type: 'refill', picks: picks([50, 9, 51]), keep: at(w, 9) })
     expect(rowIds(filled)).toEqual([...range(1, 6), 9, 50, 51])
   })
 })
 
-describe('undo', () => {
+describe.each(KINDS)('undo ($kind)', (one) => {
+  const setup = setupFor(one)
+  const { start } = one
   const undone = (p: ReturnType<typeof setup>, w: Working, snapshot: Working) => {
     const after = p.run(w, { type: 'restore', snapshot })
     check(after)
@@ -425,7 +469,7 @@ describe('undo', () => {
   test('of a removal takes out the top-up that filled the gap, and forgets it', () => {
     const p = setup()
     const w = p.endless(1, 2, 3, 4)
-    const removed = p.run(w, { type: 'remove', keys: [key(w, 2)] }, { type: 'topUp', trackIds: [9] })
+    const removed = p.run(w, { type: 'remove', keys: [key(w, 2)] }, { type: 'topUp', picks: picks([9]) })
     expect(undone(p, removed, w)).toEqual(w)
   })
 
@@ -435,7 +479,7 @@ describe('undo', () => {
     expect(undone(p, p.run(w, { type: 'append', trackIds: [2] }), w)).toEqual(w)
     // Song 1 has come round again, and leaves unheard.
     const next = p.play(w, 2)
-    const again = p.run(next, { type: 'remove', keys: [key(w, 2)] }, { type: 'topUp', trackIds: [1, 9] })
+    const again = p.run(next, { type: 'remove', keys: [key(w, 2)] }, { type: 'topUp', picks: picks([1, 9]) })
     expect(again.dynamic!.recent).toEqual([2, 3, 1, 9])
     expect(undone(p, again, next)).toEqual(next)
   })
@@ -458,26 +502,43 @@ describe('undo', () => {
   })
 })
 
-test.each([1, 2, 3])('2,000 songs with edits by hand (seed %i)', (seed) => {
+const RUNS = KINDS.flatMap((kind) => [1, 2, 3].map((seed) => ({ ...kind, seed })))
+test.each(RUNS)('2,000 songs with edits by hand ($kind, seed $seed)', ({ start, seed }) => {
   // Songs above 1,100 are only ever added by hand. Few enough match that they come round again.
   const matches = range(1, 1100)
   const info = library(range(1, 1200).map((id) => track(id)))
-  const { run } = player(info, seed)
+  const { run } = stepper(info, seed)
   const random = seeded(seed + 100)
   const below = (n: number) => Math.floor(random() * n)
-  const byHand = () => Array.from({ length: 1 + below(3) }, () => 1 + below(1200))
+  const hand = new Set([SEED])
+  const byHand = () => {
+    const ids = Array.from({ length: 1 + below(3) }, () => 1 + below(1200))
+    for (const id of ids) hand.add(id)
+    return ids
+  }
 
   /** What the server answers. */
   const ask = (count: number, upcoming: number[], recent: number[]): number[] => {
     const out = new Set(upcoming)
     const heard = new Set(recent)
-    const left = matches.filter((id) => !out.has(id) && !heard.has(id))
-    return left.concat(recent.filter((id) => !out.has(id) && id <= 1100)).slice(0, count)
+    const found: number[] = []
+    // It stops at the last one it needs: this is asked thousands of times.
+    const take = (ids: number[], fits: (id: number) => boolean) => {
+      for (const id of ids) {
+        if (found.length >= count) return
+        if (!out.has(id) && fits(id)) found.push(id)
+      }
+    }
+    take(matches, (id) => !heard.has(id))
+    take(recent, (id) => id <= 1100)
+    return found
   }
   /** Every row the list has added and not taken back, in order. */
   let added: { key: string; trackId: number }[] = []
   let w = freeze(run(emptyWorking(), start(ask(16, [], []))))
   added.push(...w.rows)
+  /** Every row that has come with a reason. */
+  const reasoned = new Set<string>()
   let undo: Undo
 
   const step = (action: Action) => {
@@ -488,11 +549,12 @@ test.each([1, 2, 3])('2,000 songs with edits by hand (seed %i)', (seed) => {
     if (count === 0) return
     const known = new Set(w.rows.map((row) => row.key))
     const last = new Set(added.slice(-KEEP_RECENT).map((row) => row.trackId))
-    step({ type: action, trackIds: ask(count, upcoming, w.dynamic!.recent) })
-    const picks = w.rows.filter((row) => !known.has(row.key))
-    expect(picks).toHaveLength(count)
-    for (const row of picks) expect(last.has(row.trackId)).toBe(false)
-    added.push(...picks)
+    step({ type: action, picks: picks(ask(count, upcoming, w.dynamic!.recent), [{ kind: 'years' }]) })
+    const fresh = w.rows.filter((row) => !known.has(row.key))
+    expect(fresh).toHaveLength(count)
+    expect(fresh.filter((row) => last.has(row.trackId))).toEqual([])
+    added.push(...fresh)
+    for (const row of fresh) reasoned.add(row.key)
   }
   const topUp = () => {
     pick('topUp', missingUpcoming(w), upcomingIds(w))
@@ -542,7 +604,10 @@ test.each([1, 2, 3])('2,000 songs with edits by hand (seed %i)', (seed) => {
       } else {
         undo.push(w)
         const upcoming = w.rows.slice(placeAt(w) + 1).map((row) => row.key)
-        step(edits[below(edits.length)]!())
+        const action = edits[below(edits.length)]!()
+        step(action)
+        const seeds = w.dynamic!.similar?.seeds
+        if (seeds && 'trackIds' in action) expect(seeds).toEqual(expect.arrayContaining(action.trackIds))
         // Nothing done by hand makes a song count as played, unheard.
         const played = new Set(w.rows.slice(0, placeAt(w) + 1).map((row) => row.key))
         expect(upcoming.filter((k) => played.has(k))).toEqual([])
@@ -551,6 +616,8 @@ test.each([1, 2, 3])('2,000 songs with edits by hand (seed %i)', (seed) => {
     }
 
     if (song % 100 === 0) {
+      expect(w.dynamic!.similar?.seeds.filter((id) => !hand.has(id)) ?? []).toEqual([])
+      expect(w.rows.filter((row) => row.why)).toEqual(w.rows.filter((row) => reasoned.has(row.key)))
       const expected = [...new Set(added.map((row) => row.trackId).reverse())].slice(0, KEEP_RECENT).reverse()
       expect(w.dynamic!.recent).toEqual(expected)
       const saved = { working: w, positionMs: 0 }
