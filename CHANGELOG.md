@@ -80,3 +80,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 ## Unreleased
 
 - Moodbars: each one is summed up in 16 numbers, to compare songs by their colors. Those built before are filled in after the next library scan, without reading the music.
+- Similar songs API: `POST /api/similar/next` picks songs from the library that go with the songs of a playlist, by artist, genre, years, saved playlists, plays, and moodbar, and says why.
