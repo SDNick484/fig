@@ -155,7 +155,7 @@ describe('a row chosen by hand', () => {
     expect(source()).toBe('/api/stream/2/original')
   })
 
-  test('without a network it tries for a while, then offers Retry and skips nothing', async () => {
+  test('without a network it tries for 10 minutes, then offers Retry and skips nothing', async () => {
     const { player, prepares, key, bodies, current, list } = make()
     await list(1, 2)
     prepares.set(1, errors.network())
@@ -164,8 +164,9 @@ describe('a row chosen by hand', () => {
     expect(player.shown.value).toEqual({
       trackId: 1, status: 'loading', message: 'The server cannot be reached',
     })
+    await vi.advanceTimersByTimeAsync(580_000)
+    expect(player.shown.value).toMatchObject({ trackId: 1, status: 'loading' })
     await vi.advanceTimersByTimeAsync(40_000)
-    expect(bodies(1)).toHaveLength(6)
     expect(player.shown.value).toEqual({
       trackId: 1, status: 'failed', message: 'The server cannot be reached.',
     })
@@ -174,6 +175,82 @@ describe('a row chosen by hand', () => {
     player.play()
     await settled()
     expect(current()).toBe(1)
+  })
+
+  test('while another song is heard it tries for 30 seconds only', async () => {
+    const { player, playing, prepares, key, bodies, hear } = make()
+    await playing(1, 2, 3)
+    prepares.set(3, errors.network())
+    player.playRow(key(2))
+    await hear(40)
+    expect(bodies(3)).toHaveLength(6)
+    expect(player.shown.value).toMatchObject({ trackId: 1, status: 'playing' })
+  })
+
+  test('a dead spot between two songs ends without a tap', async () => {
+    const { player, playing, prepares, audio, source } = make()
+    prepares.set(2, errors.network())
+    await playing(1, 2)
+    audio.finish()
+    await vi.advanceTimersByTimeAsync(180_000)
+    expect(player.playing.value).toBe(true)
+    prepares.delete(2)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(source()).toBe('/api/stream/2/original')
+    expect(audio.paused).toBe(false)
+  })
+
+  test('a page that slept for an hour between two songs stays silent', async () => {
+    const { player, playing, prepares, audio } = make()
+    prepares.set(2, errors.network())
+    await playing(1, 2)
+    audio.finish()
+    await vi.advanceTimersByTimeAsync(3000)
+    prepares.delete(2)
+    vi.setSystemTime(Date.now() + 3_600_000)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(player.playing.value).toBe(false)
+    expect(player.shown.value).toMatchObject({ trackId: 2, status: 'failed' })
+  })
+
+  test('a request without an answer is made again after 15 seconds', async () => {
+    const { player, prepares, key, bodies, source, list } = make()
+    await list(1)
+    prepares.set(1, new Promise(() => {}))
+    player.playRow(key(0))
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(bodies(1)).toHaveLength(1)
+    prepares.delete(1)
+    await vi.advanceTimersByTimeAsync(1001)
+    expect(source()).toBe('/api/stream/1/original')
+  })
+
+  test('opening fig again does not wait for the next try', async () => {
+    const { player, prepares, key, source, page, list } = make()
+    await list(1)
+    prepares.set(1, errors.network())
+    player.playRow(key(0))
+    await vi.advanceTimersByTimeAsync(8000)
+    prepares.delete(1)
+    page.setVisibility('hidden')
+    await settled()
+    expect(source()).toBe('')
+    page.setVisibility('visible')
+    await settled()
+    expect(source()).toBe('/api/stream/1/original')
+  })
+
+  test('opening fig again goes on at once with a song that broke off', async () => {
+    const { playing, audio, page } = make()
+    await playing(1)
+    for (const delay of [1, 2, 4]) {
+      audio.fail(MEDIA_ERROR.network)
+      await vi.advanceTimersByTimeAsync(delay * 1000)
+    }
+    audio.fail(MEDIA_ERROR.network)
+    const loads = audio.loads.length
+    page.setVisibility('visible')
+    expect(audio.loads).toHaveLength(loads + 1)
   })
 
   test('a network that comes back is used at once', async () => {
@@ -414,9 +491,9 @@ describe('stopping, and starting again', () => {
     await playing(1, 2)
     await hear(20)
     audio.fail(MEDIA_ERROR.network)
-    for (const seconds of [1, 2, 4, 8, 15]) {
-      await vi.advanceTimersByTimeAsync(seconds * 1000)
-      audio.fail(MEDIA_ERROR.network)
+    for (let seconds = 0; seconds < 620; seconds++) {
+      await vi.advanceTimersByTimeAsync(1000)
+      if (!audio.error) audio.fail(MEDIA_ERROR.network)
     }
     expect(player.shown.value).toMatchObject({ trackId: 1, status: 'failed' })
     expect(player.shown.value?.message).toBeTruthy()

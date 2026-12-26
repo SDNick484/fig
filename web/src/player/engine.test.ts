@@ -457,13 +457,14 @@ describe('the next track held in memory', () => {
     audio.buffer(12)
     await listen(2)
     expect(requests).toHaveLength(0)
-    audio.buffer(60)
+    audio.buffer(200)
     await listen(1)
     expect(requests.map((r) => r.url)).toEqual([url(2)])
   })
 
-  test('is downloaded when the browser has stopped fetching the current one', async () => {
-    const { audio, engine, requests, listen, playing } = setup()
+  test('is downloaded, after a copy of the current one, when the browser has stopped fetching', async () => {
+    const { audio, engine, answers, live, requests, listen, playing } = setup()
+    answers.set(url(1), () => new Response('song'))
     await playing()
     engine.setNext(source(2))
     audio.buffer(20)
@@ -471,7 +472,9 @@ describe('the next track held in memory', () => {
     expect(requests).toHaveLength(0)
     audio.suspend()
     await listen(1)
-    expect(requests).toHaveLength(1)
+    await vi.waitFor(() => expect(live.size).toBe(1))
+    await listen(1)
+    expect(requests.map((r) => r.url)).toEqual([url(1), url(2)])
   })
 
   test('is not downloaded while paused', async () => {
@@ -484,16 +487,17 @@ describe('the next track held in memory', () => {
     expect(requests).toHaveLength(0)
   })
 
-  test('makes way when the current one runs dry', async () => {
-    const { audio, engine, requests, listen, playing, wait } = setup()
+  test('makes way when the current one runs dry, and has no copy', async () => {
+    const { audio, engine, answers, requests, listen, playing, wait } = setup()
+    answers.set(url(1), () => new Response(null, { status: 404 }))
     await playing()
     engine.setNext(source(2))
     audio.buffer(40)
-    await listen(1)
-    expect(requests).toHaveLength(1)
+    await listen(2)
+    expect(requests.map((r) => r.url)).toEqual([url(1), url(2)])
     audio.starve()
     await wait(3)
-    expect(requests[0]!.signal.aborted).toBe(true)
+    expect(requests[1]!.signal.aborted).toBe(true)
   })
 
   test('not finished in time, it plays from the network', async () => {
@@ -507,14 +511,14 @@ describe('the next track held in memory', () => {
     expect(requests[0]!.signal.aborted).toBe(true)
   })
 
-  test('a failed download is quiet, and it plays from the network', async () => {
+  test('a failed download is quiet and made again, and until then it plays from the network', async () => {
     const { audio, engine, answers, requests, listen, playing, status } = setup()
     answers.set(url(2), () => new TypeError('Failed to fetch'))
     await playing()
     engine.setNext(source(2))
     audio.buffer(200)
     await listen(3)
-    expect(requests).toHaveLength(1)
+    expect(requests).toHaveLength(2)
     expect(status()).toBe('playing')
     audio.finish()
     expect(audio.src).toBe(url(2))
@@ -595,14 +599,141 @@ describe('the next track held in memory', () => {
   })
 })
 
+describe('a copy of the track that is streamed', () => {
+  /** Track 1 is heard from the network, and its copy is in memory. */
+  const withCopy = async () => {
+    const all = setup()
+    all.answers.set(url(1), () => new Response('song'))
+    all.engine.setNext(null)
+    await all.playing()
+    all.audio.buffer(60)
+    await all.listen(1)
+    await vi.waitFor(() => expect(all.live.size).toBe(1))
+    return all
+  }
+
+  test('is made before the next one is downloaded', async () => {
+    const { audio, answers, engine, listen, live, playing, requests } = setup()
+    answers.set(url(1), () => new Response('song'))
+    engine.load(source(1), { autoplay: true })
+    engine.setNext(source(2))
+    await playing()
+    audio.buffer(20)
+    await listen(2)
+    expect(requests).toHaveLength(0)
+    audio.buffer(60)
+    await listen(1)
+    await vi.waitFor(() => expect(live.size).toBe(1))
+    await listen(1)
+    expect(requests.map((r) => r.url)).toEqual([url(1), url(2)])
+  })
+
+  test('is not made when the browser has the rest, or when the track is in memory already', async () => {
+    const { audio, engine, listen, requests, withNextHeld } = setup()
+    await withNextHeld()
+    expect(requests.map((r) => r.url)).toEqual([url(2)])
+    audio.finish()
+    engine.setNext(source(3))
+    await audio.ready(200)
+    await listen(1)
+    expect(requests.map((r) => r.url)).toEqual([url(2), url(3)])
+  })
+
+  test('takes over at once when the network fails', async () => {
+    const { audio, engine, status } = await withCopy()
+    audio.advance(40)
+    const { positionMs } = engine.state.value
+    audio.fail(MEDIA_ERROR.network)
+    expect(audio.src).toBe('blob:1')
+    expect(audio.paused).toBe(false)
+    await audio.ready(200)
+    audio.advance(1)
+    expect(status()).toBe('playing')
+    expect(engine.state.value.positionMs).toBe(positionMs + 1000)
+  })
+
+  test('takes over when the sound stops without an error', async () => {
+    const { audio, wait } = await withCopy()
+    audio.starve()
+    await wait(2)
+    expect(audio.src).toBe('blob:1')
+  })
+
+  test('is not used again when the browser cannot play it either', async () => {
+    const { audio, undecodable } = await withCopy()
+    audio.fail(MEDIA_ERROR.network)
+    audio.fail(MEDIA_ERROR.unsupported)
+    expect(audio.src).toBe(url(1))
+    expect(undecodable).toEqual([])
+  })
+
+  test('takes over when it arrives after the network has failed', async () => {
+    const { audio, engine, answers, live, playing, listen, wait } = setup()
+    let send!: ReadableStreamDefaultController<Uint8Array>
+    answers.set(url(1), () => new Response(new ReadableStream<Uint8Array>({ start: (c) => void (send = c) })))
+    await playing()
+    audio.buffer(60)
+    await listen(1)
+    audio.fail(MEDIA_ERROR.network)
+    send.enqueue(new Uint8Array(4))
+    send.close()
+    await vi.waitFor(() => expect(live.size).toBe(1))
+    expect(audio.src).toBe('blob:1')
+    // The try that was planned is off.
+    await wait(5)
+    expect(audio.loads).toHaveLength(2)
+    expect(engine.state.value.positionMs).toBe(2000)
+  })
+
+  test('does not wake a track that was given up', async () => {
+    const { audio, answers, live, playing, listen, status } = setup()
+    let send!: ReadableStreamDefaultController<Uint8Array>
+    answers.set(url(1), () => new Response(new ReadableStream<Uint8Array>({ start: (c) => void (send = c) })))
+    await playing()
+    audio.buffer(60)
+    await listen(1)
+    // The question about the cause is refused.
+    answers.set(url(1), () => new Response(null, { status: 404 }))
+    audio.fail(MEDIA_ERROR.unsupported)
+    await settled()
+    expect(status()).toBe('failed')
+    send.enqueue(new Uint8Array(4))
+    send.close()
+    await vi.waitFor(() => expect(live.size).toBe(1))
+    expect(audio.loads).toHaveLength(1)
+  })
+
+  test('is let go with its track', async () => {
+    const { engine, live } = await withCopy()
+    engine.load(source(2), { autoplay: false })
+    await settled()
+    expect(live.size).toBe(0)
+  })
+
+  test('is let go when the last track ends', async () => {
+    const { audio, live } = await withCopy()
+    audio.finish()
+    await settled()
+    expect(live.size).toBe(0)
+  })
+})
+
 describe('network trouble', () => {
-  test('retries at the same position after 1, 2, 4, 8, and 15 seconds, then fails', async () => {
+  /** Every attempt fails, for this long. */
+  const outage = async ({ audio, wait }: ReturnType<typeof setup>, seconds: number) => {
+    for (let t = 0; t < seconds; t++) {
+      if (!audio.error) audio.fail(MEDIA_ERROR.network)
+      await wait(1)
+    }
+  }
+
+  test('retries at the same position after 1, 2, 4, 8, and 15 seconds, and goes on every 15', async () => {
     const { audio, engine, status, playing, wait } = setup()
     await playing()
     audio.advance(41)
     audio.fail(MEDIA_ERROR.network)
     expect(status()).toBe('stalled')
-    for (const [index, delay] of [1, 2, 4, 8, 15].entries()) {
+    for (const [index, delay] of [1, 2, 4, 8, 15, 15, 15, 15].entries()) {
       await wait(delay - 0.01)
       expect(audio.loads).toHaveLength(1 + index)
       await wait(0.01)
@@ -613,23 +744,84 @@ describe('network trouble', () => {
       expect(engine.state.value.positionMs).toBe(42_000)
       audio.fail(MEDIA_ERROR.network)
     }
+    expect(status()).toBe('stalled')
+  })
+
+  test('music goes on by itself when a dead spot of three minutes is over', async () => {
+    const all = setup()
+    const { audio, engine, playing, wait } = all
+    await playing()
+    audio.advance(41)
+    await outage(all, 180)
+    while (audio.error) await wait(1)
+    await audio.ready(200)
+    audio.advance(1)
+    expect(engine.state.value).toMatchObject({ status: 'playing', positionMs: 43_000 })
+  })
+
+  test('gives up 10 minutes after the last sound', async () => {
+    const all = setup()
+    const { audio, engine, status, playing, wait } = all
+    await playing()
+    audio.advance(41)
+    await outage(all, 570)
+    expect(status()).toBe('stalled')
+    await outage(all, 45)
     expect(engine.state.value).toMatchObject({ status: 'failed', positionMs: 42_000 })
+    const loads = audio.loads.length
     await wait(60)
-    expect(audio.loads).toHaveLength(6)
+    expect(audio.loads).toHaveLength(loads)
+  })
+
+  test.each(['a timer', 'online', 'retryNow'])(
+    'a page that slept for an hour stays silent, although %s wakes it',
+    async (what) => {
+      const { audio, engine, network, status, playing, wait } = setup()
+      await playing()
+      audio.fail(MEDIA_ERROR.network)
+      // The clock goes on, and the timers of the page do not.
+      vi.setSystemTime(Date.now() + 3_600_000)
+      if (what === 'a timer') await wait(1)
+      else if (what === 'online') network.dispatchEvent(new Event('online'))
+      else engine.retryNow()
+      expect(status()).toBe('failed')
+      expect(audio.loads).toHaveLength(1)
+    },
+  )
+
+  test('retryNow() does not wait for the delay, and leaves a track alone that plays or is paused', async () => {
+    const { audio, engine, playing, wait } = setup()
+    engine.retryNow()
+    await playing()
+    engine.retryNow()
+    expect(audio.loads).toHaveLength(1)
+    for (const delay of [1, 2, 4]) {
+      audio.fail(MEDIA_ERROR.network)
+      await wait(delay)
+    }
+    audio.fail(MEDIA_ERROR.network)
+    engine.retryNow()
+    expect(audio.loads).toHaveLength(5)
+    audio.fail(MEDIA_ERROR.network)
+    engine.pause()
+    engine.retryNow()
+    expect(audio.loads).toHaveLength(5)
   })
 
   test('play() after a failure tries again at the same position', async () => {
-    const { audio, engine, status, playing, wait } = setup()
+    const all = setup()
+    const { audio, engine, status, playing } = all
     await playing()
     audio.advance(41)
-    audio.fail(MEDIA_ERROR.network)
-    for (const delay of [1, 2, 4, 8, 15]) {
-      await wait(delay)
-      audio.fail(MEDIA_ERROR.network)
-    }
+    await outage(all, 620)
     expect(status()).toBe('failed')
     engine.play()
     expect(status()).toBe('loading')
+    audio.fail(MEDIA_ERROR.network)
+    // It has ten minutes again.
+    expect(status()).toBe('loading')
+    await outage(all, 30)
+    while (audio.error) await all.wait(1)
     await audio.ready(200)
     expect(engine.state.value).toMatchObject({ status: 'playing', positionMs: 42_000 })
   })
@@ -908,6 +1100,27 @@ describe('running out of data', () => {
     expect(audio.loads).toHaveLength(2)
     audio.metadata(200)
     expect(audio.currentTime).toBe(30)
+  })
+
+  test('with nothing arriving since long before the sound stopped, it does not wait for more', async () => {
+    const { audio, listen, playing, wait } = setup()
+    await playing()
+    audio.buffer(20)
+    await listen(19)
+    audio.starve()
+    await wait(3)
+    expect(audio.loads).toHaveLength(2)
+  })
+
+  test('a track in memory that stands still gets the usual time', async () => {
+    const { audio, listen, wait, withNextHeld } = setup()
+    await withNextHeld()
+    audio.finish()
+    await audio.ready(200)
+    await listen(30)
+    audio.starve()
+    await wait(8)
+    expect(audio.src).toBe('blob:1')
   })
 
   test('while data still arrives, it waits', async () => {

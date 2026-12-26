@@ -18,18 +18,20 @@ import { statsOf } from '../stats/ratings'
 import { showToast } from '../ui/Toast'
 import { commands, deviceSettings, nowPlaying } from './commands'
 import { createEndless, type Artists } from './endless'
-import type { Engine, EngineState, Source } from './engine'
-import { prepare, type Prepared } from './prepare'
+import { KEEP_TRYING_MS, type Engine, type EngineState, type Source } from './engine'
+import { prepare, type Prepared, type PrepareOptions } from './prepare'
 import { parseSaved, type Saved } from './saved'
 import { createSleep, type Sleep } from './sleep'
 import { createTrackCache, type TrackCache } from './tracks'
-import { createWaiting } from './wait'
+import { createWaiting, inTime } from './wait'
 
 /** After this many songs in a row that cannot be played, something else is wrong. */
 const MOST_FAILURES = 10
 const SAVE_EVERY_MS = 10_000
 const NOTE_PLAYED_EVERY_S = 30
 const PLAN_AGAIN_MS = 60_000
+/** The server answers at once, also when a song is not ready yet. */
+const ANSWER_MS = 15_000
 const LOAD_AGAIN_MS = [5000, 15_000, 30_000, 60_000]
 
 /** What the player bar shows. */
@@ -190,7 +192,12 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
   // Before the outbox and the device state, whose own listeners send what is saved here.
   const onHidden = () => {
     if (page.document.visibilityState === 'hidden') saveNow()
-    else checkSleep()
+    else {
+      checkSleep()
+      // A hidden page without sound may have been asleep, and its timers with it.
+      hurry()
+      engine.retryNow()
+    }
   }
   const saveNow = () => {
     save()
@@ -464,24 +471,34 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     void load(++loadToken, trackId)
   }
 
-  function ask(trackId: number, next: boolean, stillWanted: () => boolean, onTrouble?: (message: string) => void) {
+  function ask(
+    trackId: number,
+    next: boolean,
+    stillWanted: () => boolean,
+    more?: Pick<PrepareOptions, 'onTrouble' | 'patient' | 'late'>,
+  ) {
     const without = undecodable.get(trackId)
     // Null is a codec nobody could name, so nothing is left but a transcode.
     const playable = without === null ? [] : options.playable().filter((codec) => codec !== without)
     const body = { playable, quality: deviceSettings.peek().quality, next }
     return prepare(trackId, body, {
-      request: options.request,
+      request: (path, init) => inTime(timers, options.request(path, init), ANSWER_MS),
       profileId: owner!,
       wait,
       wanted: stillWanted,
-      onTrouble,
+      ...more,
     })
   }
 
   async function load(token: number, trackId: number): Promise<void> {
     const current = () => token === loadToken
-    const answer = await ask(trackId, false, current, (message) => {
-      if (current()) pending.value = { ...pending.peek()!, message }
+    const since = now()
+    const answer = await ask(trackId, false, current, {
+      onTrouble(message) {
+        if (current()) pending.value = { ...pending.peek()!, message }
+      },
+      patient: () => wanted.peek() && !audible(),
+      late: () => now() - since >= KEEP_TRYING_MS,
     })
     if (!current()) return
     batch(() => {
