@@ -338,7 +338,14 @@ locked iPhone or iPad. It does not use Web Audio.
 While a track plays, the client downloads the next one in full and holds it in
 memory, so a network drop at the track change is not heard. It holds one track
 at most, drops it when the play order or queue changes what comes next, and
-skips the download above 100 MB, where it falls back to streaming.
+skips the download above 100 MB, where it falls back to streaming. A download that
+breaks off, or that nothing arrives from for 15 seconds, is made again, at first
+after 1 second and later every 30.
+
+A track that was not in memory when it started is streamed. Once there is enough of
+it in hand, and the browser does not have the rest, the client downloads a copy of
+it before the next track, and plays on from the copy if the stream breaks off. Such
+a track can take up to twice its size in data.
 
 Media Session supplies title, artist, album, cover, position, and the play,
 pause, previous, next, and seek actions.
@@ -346,8 +353,12 @@ pause, previous, next, and seek actions.
 On iOS, web pages cannot set the volume, so the volume control is hidden where
 setting it has no effect.
 
-If a stream fails, the engine retries at the same position with a growing delay
-for 30 seconds, then shows what is wrong and a Retry button. A file the browser
+If a stream fails, the engine retries at the same position, after 1, 2, 4, 8, and
+15 seconds and then every 15, until 10 minutes after the last sound. Then it shows
+what is wrong and a Retry button. Looking at fig again, or a network that comes
+back, starts the next try at once. The 10 minutes go by the clock, so that a page
+that slept in a pocket does not start to play an hour later. The same holds for a
+song that cannot be asked for between two songs. A file the browser
 cannot decode is retried once as a transcode, then skipped with a message.
 
 ### 7.4 Device test

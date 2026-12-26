@@ -32,6 +32,10 @@ export interface PrepareOptions {
   wanted: () => boolean
   /** A request failed, and is being tried again. */
   onTrouble?: (message: string) => void
+  /** Asked when it has been tried for a while: go on, because there is nothing else to hear. */
+  patient?: () => boolean
+  /** It is too long ago that anyone asked for it. */
+  late?: () => boolean
 }
 
 function readAnswer(trackId: number, answer: unknown): Prepared | { kind: 'pending'; ms: number } {
@@ -59,7 +63,7 @@ function readError(error: unknown): Prepared {
 export async function prepare(
   trackId: number,
   body: PrepareBody,
-  { request, profileId, wait, wanted, onTrouble }: PrepareOptions,
+  { request, profileId, wait, wanted, onTrouble, patient, late }: PrepareOptions,
 ): Promise<Prepared> {
   for (let failures = 0; ; ) {
     let result: ReturnType<typeof readAnswer>
@@ -74,10 +78,11 @@ export async function prepare(
     if (result.kind === 'pending') {
       await wait(result.ms)
     } else if (result.kind === 'unavailable') {
-      const delay = RETRY_DELAYS_MS[failures++]
-      if (delay === undefined) return result
+      const delay = RETRY_DELAYS_MS[failures++] ?? (patient?.() ? RETRY_DELAYS_MS.at(-1) : undefined)
+      if (delay === undefined || late?.()) return result
       onTrouble?.(result.message)
       await wait(delay)
+      if (wanted() && late?.()) return result
     } else {
       return result
     }
