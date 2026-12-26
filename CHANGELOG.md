@@ -96,4 +96,5 @@ One line per change, added at the end of this file. The oldest release comes fir
 
 ## Unreleased
 
+- Fewer dropouts away from home: a download of the next song that a dead spot breaks off is made again, a song that streams gets a copy in memory to go on from, and music that stopped for want of a network goes on by itself for up to 10 minutes, where it stopped trying after about 30 seconds before.
 - Radio lab: a page at `/lab/radio` that tests what a device does with a live stream while locked, for the internet radio to come. See [docs/radio-lab.md](docs/radio-lab.md).

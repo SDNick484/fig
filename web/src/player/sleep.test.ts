@@ -310,9 +310,9 @@ describe('in the player', () => {
       await playing(1, 2)
       player.setSleep(15)
       audio.fail(MEDIA_ERROR.network)
-      for (const seconds of [1, 2, 4, 8, 15]) {
-        await vi.advanceTimersByTimeAsync(seconds * 1000)
-        audio.fail(MEDIA_ERROR.network)
+      for (let seconds = 0; seconds < 620; seconds++) {
+        await vi.advanceTimersByTimeAsync(1000)
+        if (!audio.error) audio.fail(MEDIA_ERROR.network)
       }
       expect(player.shown.value?.status).toBe('failed')
       await minutes(15)
