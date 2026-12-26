@@ -14,7 +14,7 @@ export interface Source {
 /**
  * - `loading`: it should play, and has not started yet
  * - `stalled`: it should play and has played, and the position stands still
- * - `failed`: it gave up. play() tries again at the same position
+ * - `failed`: it gave up, some time after the last sound. play() tries again at the same position
  */
 export type Status = 'idle' | 'loading' | 'playing' | 'paused' | 'stalled' | 'failed'
 
@@ -38,6 +38,8 @@ export interface Engine {
   play(): void
   pause(): void
   seek(ms: number): void
+  /** Someone is looking, or the network may be back: do not wait for the next try. */
+  retryNow(): void
   /** The track is over now: the last chance to say with setNext what follows. */
   onEnding(callback: () => void): void
   /** Moved to the next one by itself. */
@@ -63,12 +65,18 @@ export interface EngineOptions {
   network?: EventTarget
 }
 
+/** The last delay is used from then on. */
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15_000]
+/**
+ * This long after the last sound, nobody expects the music to come back by itself. It goes by the
+ * clock, so that a page that slept in a pocket for an hour does not start to play.
+ */
+export const KEEP_TRYING_MS = 10 * 60_000
 const PROBE_TIMEOUT_MS = 10_000
 const TICK_MS = 500
 /** Ticks without movement until `stalled`. */
 const STALL_TICKS = 3
-/** Ticks without movement and without new data that count as a network failure. */
+/** Ticks without new data that count as a network failure once the position stands still. */
 const LOST_TICKS = 20
 /** Ticks with movement after which the retry delays start over. */
 const RECOVERED_TICKS = 10
@@ -104,7 +112,19 @@ export function createEngine(options: EngineOptions = {}): Engine {
     fetch: request,
     createObjectURL,
     revokeObjectURL,
+    timers,
     onHeld: () => gapless?.prepare(preloader.blobUrl),
+  })
+  /** The current track once more, when it plays from the network: it goes on from here if that fails. */
+  const copy = createPreloader({
+    fetch: request,
+    createObjectURL,
+    revokeObjectURL,
+    timers,
+    onHeld: () => {
+      const { status } = state.peek()
+      if (running() && status !== 'failed' && (broken || status === 'stalled')) reopen()
+    },
   })
   const endingCallbacks: (() => void)[] = []
   const advanceCallbacks: ((rowKey: string) => void)[] = []
@@ -127,6 +147,8 @@ export function createEngine(options: EngineOptions = {}): Engine {
   let switchTimer: number | null = null
 
   let retries = 0
+  /** When the sound stopped, or should have started, for want of data. */
+  let lostAt: number | null = null
   let retryTimer: number | null = null
   let probe: AbortController | null = null
 
@@ -177,8 +199,10 @@ export function createEngine(options: EngineOptions = {}): Engine {
     gapless?.silence()
     discardBlob()
     current = { source, blobUrl, exact }
+    copy.set(blobUrl ? null : source)
     interrupted = false
     retries = 0
+    lostAt = null
     open(startMs / 1000)
     update({
       rowKey: source.rowKey,
@@ -188,9 +212,13 @@ export function createEngine(options: EngineOptions = {}): Engine {
     })
   }
 
-  /** Opens the current source again where it was, from the network. */
+  /** Opens the current source again where it was, from its copy or else from the network. */
   function reopen(): void {
     discardBlob()
+    if (current && copy.blobUrl) {
+      current.exact = copy.exact || current.exact
+      current.blobUrl = copy.take()
+    }
     open(state.peek().positionMs / 1000)
   }
 
@@ -256,6 +284,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
       return
     }
     discardBlob()
+    copy.set(null)
     current = null
     wanted = false
     stopTicking()
@@ -270,9 +299,11 @@ export function createEngine(options: EngineOptions = {}): Engine {
     releaseDiscarded()
     audio = gapless!.swap(old, current?.blobUrl ?? null)
     current = { source, blobUrl, exact }
+    copy.set(null)
     broken = false
     startAt = null
     retries = 0
+    lostAt = null
     resetMotion()
     lastTime = 0
     startPlayback(() => {
@@ -347,16 +378,22 @@ export function createEngine(options: EngineOptions = {}): Engine {
   function networkFailure(): void {
     // While paused there is no hurry. play() opens it again.
     if (!running()) return
-    const delay = RETRY_DELAYS_MS[retries]
-    if (delay === undefined) {
-      fail()
-      return
-    }
-    retries++
+    lostAt ??= Date.now()
+    const delay = RETRY_DELAYS_MS[Math.min(retries++, RETRY_DELAYS_MS.length - 1)]!
     retryTimer = timers.setTimeout(() => {
       retryTimer = null
-      reopen()
+      tryAgain()
     }, delay)
+  }
+
+  function tryAgain(): void {
+    if (lostAt === null || Date.now() - lostAt < KEEP_TRYING_MS) {
+      reopen()
+      return
+    }
+    cancelRecovery()
+    markBroken()
+    fail()
   }
 
   /**
@@ -404,15 +441,22 @@ export function createEngine(options: EngineOptions = {}): Engine {
       return
     }
     showWaiting()
+    if (copy.blobUrl && running()) {
+      reopen()
+      return
+    }
     if (code === MEDIA_ERR_DECODE || code === MEDIA_ERR_SRC_NOT_SUPPORTED) void findCause(source)
     else networkFailure()
   }
 
   function showWaiting(): void {
+    if (running()) lostAt ??= Date.now()
     if (state.peek().status === 'playing') update({ status: 'stalled' })
   }
 
   function onOnline(): void {
+    preloader.hurry()
+    copy.hurry()
     if (!current || !running()) return
     const { status } = state.peek()
     const recovering = retryTimer !== null || probe !== null
@@ -420,7 +464,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
     const starved = !broken && !current.blobUrl && (status === 'stalled' || status === 'loading')
     if (!recovering && !starved) return
     retries = 0
-    reopen()
+    tryAgain()
   }
 
   // Watching the position. `waiting` and `stalled` also fire when nothing is wrong.
@@ -464,9 +508,14 @@ export function createEngine(options: EngineOptions = {}): Engine {
     if (moved) {
       moved = false
       stillTicks = 0
-      silentTicks = 0
+      // From the network, silence counts while the buffer still plays: the connection may be dead.
+      silentTicks = current?.blobUrl ? 0 : silentTicks + 1
       if (++movingTicks >= RECOVERED_TICKS) retries = 0
-      if (hasPlentyAhead()) preloader.resume()
+      lostAt = null
+      const ahead = dataAhead()
+      if (ahead === 'all') copy.hold()
+      if (ahead === 'plenty' && copy.pending) copy.resume()
+      else if (ahead !== 'little') preloader.resume()
       return
     }
     movingTicks = 0
@@ -475,15 +524,20 @@ export function createEngine(options: EngineOptions = {}): Engine {
     if (stillTicks >= STALL_TICKS) {
       showWaiting()
       preloader.hold()
+      if (copy.blobUrl) {
+        reopen()
+        return
+      }
     }
-    if (silentTicks >= LOST_TICKS && audio.readyState < HAVE_FUTURE_DATA) {
+    if (stillTicks >= STALL_TICKS && silentTicks >= LOST_TICKS && audio.readyState < HAVE_FUTURE_DATA) {
       markBroken()
       networkFailure()
     }
   }
 
-  function hasPlentyAhead(): boolean {
-    if (current?.blobUrl) return true
+  /** How much of the current track is here already. */
+  function dataAhead(): 'little' | 'plenty' | 'all' {
+    if (current?.blobUrl) return 'all'
     const time = audio.currentTime
     const { buffered } = audio
     let ahead = 0
@@ -491,11 +545,9 @@ export function createEngine(options: EngineOptions = {}): Engine {
       if (buffered.start(i) <= time + 0.1 && buffered.end(i) > time) ahead = buffered.end(i) - time
     }
     const duration = knownDuration()
-    return (
-      ahead >= AHEAD_S ||
-      (duration !== null && time + ahead >= duration - 1) ||
-      (audio.networkState === NETWORK_IDLE && ahead >= AHEAD_IDLE_S)
-    )
+    if (duration !== null && time + ahead >= duration - 1) return 'all'
+    const plenty = ahead >= AHEAD_S || (audio.networkState === NETWORK_IDLE && ahead >= AHEAD_IDLE_S)
+    return plenty ? 'plenty' : 'little'
   }
 
   // Events. The element is shared by all sources, so an event may be left over from an earlier
@@ -598,6 +650,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
       if (!current) return
       wanted = true
       interrupted = false
+      lostAt = null
       if (broken) {
         retries = 0
         reopen()
@@ -640,6 +693,12 @@ export function createEngine(options: EngineOptions = {}): Engine {
       lastTime = audio.currentTime
       resetMotion()
       update({ positionMs: Math.round(lastTime * 1000) })
+    },
+
+    retryNow() {
+      preloader.hurry()
+      copy.hurry()
+      if (current && running() && retryTimer !== null) tryAgain()
     },
 
     onEnding(callback) {

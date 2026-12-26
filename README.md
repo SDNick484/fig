@@ -107,3 +107,4 @@ One line per feature, added at the end of this table.
 | Playlist moodbars | Each row of the playlist shows its song's moodbar, which appears by itself once the server has built it |
 | Home screen app | fig has an icon and a name of its own on the home screen of a phone or a tablet, and can open without the browser's bars. See [docs/home-screen.md](docs/home-screen.md) |
 | Sleep timer | The music stops by itself after 15 to 60 minutes, once the song that plays has ended, or at the end of this song. On a phone, the button is under the playlist |
+| Dead spots | On the road, the next song is kept in memory ahead of time, and music that stopped for want of a signal goes on by itself when it is back, for up to 10 minutes |

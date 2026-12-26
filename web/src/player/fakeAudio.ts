@@ -238,5 +238,5 @@ export const MEDIA_ERROR = { aborted: 1, network: 2, decode: 3, unsupported: 4 }
 
 /** Waits until queued events and settled promises have been handled. Works with fake timers. */
 export async function settled(): Promise<void> {
-  for (let turn = 0; turn < 20; turn++) await Promise.resolve()
+  for (let turn = 0; turn < 40; turn++) await Promise.resolve()
 }
