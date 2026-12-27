@@ -97,3 +97,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 ## Unreleased
 
 - Fewer dropouts away from home: a download of the next song that a dead spot breaks off is made again, a song that streams gets a copy in memory to go on from, and music that stopped for want of a network goes on by itself for up to 10 minutes, where it stopped trying after about 30 seconds before.
+- CI: every GitHub Action is pinned to the commit of its release, and Dependabot keeps the actions, the Python and web dependencies, and the container base images current, in one pull request per ecosystem each Monday.

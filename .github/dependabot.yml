@@ -1,0 +1,40 @@
+# Dependabot keeps the pinned action SHAs in .github/workflows/, the pins in pyproject.toml and
+# mcp/pyproject.toml, the versions in web/package.json and its lock file, and the base images in
+# Dockerfile and mcp/Dockerfile current. Weekly and grouped: at most one PR per ecosystem on a
+# Monday. Dependabot does not rewrite requirements.lock: a Python PR that moves a pin needs `make
+# lock` run on its branch before its checks can pass. The MCP server's shared bounds (mcp, pyjwt,
+# uvicorn) follow mcp-server-shared: take those bumps there first.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directories: ["/", "/mcp"]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      npm:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories: ["/", "/mcp"]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      docker:
+        patterns: ["*"]
