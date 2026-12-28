@@ -50,8 +50,19 @@ Fill in one row for each device: "yes", "no", or a few words.
 | Device and iOS version | Case 1: streams that played | Case 2: five minutes, name changed | Case 3: buttons | Case 4: came back | Case 5: came back |
 |---|---|---|---|---|---|
 | iPad | | | | | |
-| iPhone | | | | | |
+| iPhone, in Safari (2026-12-27, iOS version not noted) | All four. AAC with a made-up length took 10 seconds to begin | Five minutes on one connection. The name was not noted | Pause worked. The buttons were gone once the screen went dark, so Play could not be tried | Yes, while locked | Only after unlocking |
 | iPad, home screen app (optional) | | | | | |
+
+### What the iPhone showed
+
+- The simple answer, without a length, is enough for MP3 and for AAC.
+- The buttons go away after a pause with an ordinary song in fig 0.4.1 too, so this is not about
+  live streams.
+- WebKit's source fits both failures: 10 seconds after a page's sound ends, it no longer keeps the
+  page awake (`audibleActivityClearDelay` in `WebPageProxy.cpp`, read on 2026-12-27). Asleep, a
+  locked page cannot join again. That the buttons go for the same reason is likely, and not proven.
+- Not tried: playing silence during a pause or a break. To WebKit that is a page that plays, so it
+  may stay awake. It would have to begin within those 10 seconds, and it costs some battery.
 
 ### Tried on a computer
 
