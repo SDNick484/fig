@@ -1,6 +1,6 @@
 # fig's MCP service. Build from the top of the repository:
 #   docker build -f mcp/Dockerfile -t fig-mcp .
-FROM python:3.12-alpine
+FROM python:3.15-alpine
 WORKDIR /app
 COPY mcp/requirements.lock ./
 # Wheels only: the image has no compiler.
