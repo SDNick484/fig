@@ -181,13 +181,17 @@ export function createRadioPlayer(options: RadioOptions): RadioPlayer & { dispos
     timer = null
   }
 
-  /** No sound and no connection from here on. The events that this fires find `wanted` false. */
-  function end(): void {
+  /** No sound from here on. The events that this fires find `wanted` false. */
+  function quiet(): void {
     wanted.value = false
     sounding = false
     forget()
     silence.stop()
     audio.pause()
+  }
+
+  /** Ends the connection too. */
+  function release(): void {
     audio.removeAttribute('src')
     // Without this the connection stays open.
     audio.load()
@@ -196,7 +200,11 @@ export function createRadioPlayer(options: RadioOptions): RadioPlayer & { dispos
   function halt(why: string | null = null, as: 'paused' | 'failed' = 'paused'): void {
     if (!wanted.peek()) return
     batch(() => {
-      end()
+      quiet()
+      // Paused, the stream stays in the element: the trials that kept the buttons on a locked phone
+      // did so (docs/radio-lab.md, case 3). The browser reads no more of it, and the server lets go
+      // of a listener that falls behind.
+      if (as === 'failed') release()
       status.value = as
       message.value = why
     })
@@ -396,8 +404,8 @@ export function createRadioPlayer(options: RadioOptions): RadioPlayer & { dispos
   function stop(): void {
     if (!station.peek()) return
     batch(() => {
-      // After a pause the connection is gone already.
-      if (wanted.peek()) end()
+      quiet()
+      release()
       station.value = null
     })
   }

@@ -58,18 +58,22 @@ describe('playing', () => {
     expect(one.joins()[0]!.n).toBe(2 ** 48 - 1)
   })
 
-  test('pause ends the connection, and resume joins the live program', async () => {
+  test('pause keeps the stream in the element, and resume joins the live program', async () => {
     await playing()
-    // Without it, a browser goes on loading.
-    const load = vi.spyOn(one.audio, 'load')
     one.radio.pause()
-    expect(one.audio.src).toBe('')
-    expect(load).toHaveBeenCalledOnce()
+    // Taken away, a locked phone may take the buttons off its screen.
+    expect(one.audio.src).not.toBe('')
+    expect(one.audio.paused).toBe(true)
     await settled()
     expect(status()).toBe('paused')
     expect(one.radio.playing.value).toBe(false)
     await wait(MINUTE)
+    // The server lets go of a listener that falls behind.
+    one.audio.emit('error')
+    one.audio.emit('ended')
+    await wait(HOUR)
     expect(one.joins()).toHaveLength(1)
+    expect(status()).toBe('paused')
     one.radio.resume()
     const [first, second] = one.joins()
     expect(second).toMatchObject({ station: 1, from: null, at: null })
@@ -113,9 +117,13 @@ describe('playing', () => {
     expect(one.joins()).toHaveLength(1)
   })
 
-  test('stop ends everything', async () => {
+  test.each(['playing', 'paused'])('stop ends everything, also the connection: %s', async (before) => {
     await playing()
+    if (before === 'paused') one.radio.pause()
+    // Without it, a browser goes on loading.
+    const load = vi.spyOn(one.audio, 'load')
     one.radio.stop()
+    expect(load).toHaveBeenCalledOnce()
     expect(shown()).toBeNull()
     expect(one.radio.playing.value).toBe(false)
     expect(one.audio.src).toBe('')
@@ -578,7 +586,7 @@ describe('12 hours', () => {
     expect(status()).toBe('playing')
     await hours(0.2)
     expect(shown()).toMatchObject({ status: 'paused', message: expect.stringContaining('12 hours') as string })
-    expect(one.audio.src).toBe('')
+    expect(one.audio.paused).toBe(true)
     one.radio.resume()
     await one.begin()
     expect(shown()).toMatchObject({ status: 'playing', message: null })
