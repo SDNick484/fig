@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { quietClip, startRadioLab, type RadioLabDeps } from './radio'
+import { startRadioLab, type RadioLabDeps } from './radio'
 import html from './radio.html?raw'
 
 let audio: HTMLAudioElement
@@ -308,21 +308,6 @@ test('case 8 has both', () => {
   open(/^Case 8:/)
   expect(source()).toContain('reserve=30')
   expect(silence.play).toHaveBeenCalled()
-})
-
-test('the clip of silence is long enough to count as music, and is not all zeros', async () => {
-  const blob = quietClip()
-  const bytes = new DataView(await blob.arrayBuffer())
-  expect(blob.type).toBe('audio/wav')
-  const rate = bytes.getUint32(24, true)
-  const samples = Array.from({ length: (bytes.byteLength - 44) / 2 }, (_, at) =>
-    Math.abs(bytes.getInt16(44 + at * 2, true)))
-  // Chrome gives a clip of up to 5 seconds no place on the lock screen.
-  expect(samples.length / rate).toBeGreaterThan(5)
-  const loudest = Math.max(...samples)
-  // Chrome takes less than -72 dB for silence. Nobody hears 20 Hz at -60 dB.
-  expect(loudest).toBeGreaterThan(20)
-  expect(loudest).toBeLessThan(40)
 })
 
 test('the log says when a hidden page was asleep', async () => {

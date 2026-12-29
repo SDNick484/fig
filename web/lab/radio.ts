@@ -1,5 +1,6 @@
 // The radio lab (docs/spec-radio.md, section 4): what a device does with a live stream, also with
 // the screen locked. The stream comes from fig itself, so no station is asked for anything.
+import { quietClip } from '../src/radio/silence'
 import { MEDIA_EVENTS, about, copyControls, el, openLog, tap, type Child, type Clock } from './shared'
 
 const VERSION = 2
@@ -121,34 +122,6 @@ const CASES: Case[] = [
   { id: '8', title: 'Case 8: case 5 with both', reserve: true, silence: true, ...AWAY },
   { id: '2-other', title: 'Extra: case 2 with the other kind of answer', other: true, ...LOCKED },
 ]
-
-/**
- * Ten seconds of a tone too low and too faint to hear. Chrome gives a clip of 5 seconds or less no
- * place on the lock screen, and takes what is below -72 dB for no sound. This is at -60 dB.
- */
-export function quietClip(): Blob {
-  const rate = 8000
-  const count = rate * 10
-  const wav = new DataView(new ArrayBuffer(44 + count * 2))
-  const word = (at: number, letters: string) =>
-    [...letters].forEach((letter, i) => wav.setUint8(at + i, letter.charCodeAt(0)))
-  word(0, 'RIFF')
-  wav.setUint32(4, 36 + count * 2, true)
-  word(8, 'WAVEfmt ')
-  wav.setUint32(16, 16, true)
-  wav.setUint16(20, 1, true)
-  wav.setUint16(22, 1, true)
-  wav.setUint32(24, rate, true)
-  wav.setUint32(28, rate * 2, true)
-  wav.setUint16(32, 2, true)
-  wav.setUint16(34, 16, true)
-  word(36, 'data')
-  wav.setUint32(40, count * 2, true)
-  for (let i = 0; i < count; i++) {
-    wav.setInt16(44 + i * 2, Math.round(33 * Math.sin((2 * Math.PI * 20 * i) / rate)), true)
-  }
-  return new Blob([wav.buffer], { type: 'audio/wav' })
-}
 
 export interface RadioLabDeps extends Clock {
   createAudio: () => HTMLAudioElement

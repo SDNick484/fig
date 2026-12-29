@@ -57,6 +57,8 @@ interface ApiInit {
   profile?: number
   /** Lets the request outlive the page. */
   keepalive?: boolean
+  /** Ends the request, which then fails like one with no network. */
+  signal?: AbortSignal
 }
 
 /** One request with the login handling every call shares. Gives a 2xx answer or throws ApiError. */
@@ -76,6 +78,7 @@ async function send(path: string, init: ApiInit): Promise<Response> {
       body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       redirect: 'manual',
       ...(init.keepalive && { keepalive: true }),
+      ...(init.signal && { signal: init.signal }),
     })
   } catch {
     throw new ApiError('network', 0, 'The server cannot be reached')
