@@ -103,3 +103,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 - CI: every GitHub Action is pinned to the commit of its release, and Dependabot keeps the actions, the Python and web dependencies, and the container base images current, in one pull request per ecosystem each Monday.
 - Radio lab: a page at `/lab/radio` that tests what a device does with a live stream while locked, for the internet radio to come. See [docs/radio-lab.md](docs/radio-lab.md).
 - Radio lab: cases 6 to 8 try 30 seconds of sound in reserve, silence during a break, and both, for a loss of Wi-Fi with the screen locked. The results from an Android phone are in the document.
+- Internet radio: the design says how a break is bridged, after the trials on two phones, and the plan has its seven tasks.

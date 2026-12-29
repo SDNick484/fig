@@ -1,7 +1,8 @@
 # fig internet radio design
 
-Status: approved on 2026-12-25, with the decisions in section 10. The trial page of task 1 is
-built (see [the radio lab](radio-lab.md)), and the rest waits for its results.
+Status: approved on 2026-12-25, with the decisions in section 10. Changed on 2026-12-29 after
+the trials on an iPhone and an Android phone (see [the radio lab](radio-lab.md)): section 4 says
+how a break is bridged. The tasks are in [the plan](plans/fig-radio.md).
 Builds on: [the v1 design](spec.md), [phase 2](spec-phase-2.md), and
 [phase 3](spec-phase-3.md). Their sections still hold unless this document says otherwise.
 
@@ -14,7 +15,8 @@ station sends it.
 Success looks like this:
 
 - A station plays within about three seconds of a tap, at home and away.
-- It goes on with the screen locked, and comes back by itself after a short loss of Wi-Fi.
+- It goes on with the screen locked. After a loss of Wi-Fi it comes back by itself, on Android
+  also while locked. An iPhone or an iPad may have to be unlocked first.
 - "What was that song?" has an answer for the last few songs.
 - Going back to one's own music is one tap, and the playlist is as it was.
 
@@ -90,22 +92,45 @@ to is not stored: radio adds no plays, ratings, or scores, and sends nothing to 
 - fig asks the station with `Icy-MetaData: 1`, takes the names out of the stream, and passes
   the sound on as it is. MP3 and AAC play in every browser fig supports. Others, such as Ogg
   and Opus, are converted to AAC by ffmpeg, which reads from a pipe and never from the network.
-- One connection to a station serves all who listen to it. It is closed 10 seconds after the
+- One connection to a station serves all who listen to it. It is closed 30 seconds after the
   last one leaves.
-- At most **4 stations at a time**, and 256 KB of buffer for each. A listener who cannot keep
-  up is dropped, and the browser joins again. This keeps the server inside its 512 MB.
+- At most **4 stations at a time**. fig keeps the last 120 seconds of each, and at most 6 MB,
+  which keeps the server inside its 512 MB. A listener further behind than that is dropped, and
+  the browser joins again.
 - The browser gets the names from `GET /api/radio/stations/{id}/now`, every 10 seconds while
   it plays.
-- After a break the browser tries again, with the waits that songs use today.
+- After a break the browser tries again, with the waits that songs use today, and goes on where
+  it broke off (below).
 - A radio that has played for 12 hours without a touch stops, and says so. Play goes on.
 
 At 128 kbps, an hour is about 58 MB, down to the house and, away from home, up again.
 
-**An open question that decides the first task.** iPads and iPhones ask for the first two
-bytes of a file and expect a partial answer (206) before they play it. A live stream has no
-length, so the answer has to be made up. Reports about this are old and disagree, so the first
-task is the [radio lab](radio-lab.md), a page like the [playback lab](playback-lab.md), tried on a real iPad and iPhone, with
-the screen locked, before anything else is built.
+### When the connection breaks
+
+The trials showed three things. A phone that is locked and silent for a while loses its right to
+play, and it seems its network too, and radio then stays gone until someone unlocks it. A phone
+needed 5 to 18 seconds from turning Wi-Fi on again until sound arrived. And Chrome asks by itself
+for the rest of a stream that broke off, and drops what it gets if that begins somewhere else.
+
+So radio does three things:
+
+1. **It holds sound in reserve.** Who joins gets what fig has kept, up to 60 seconds, at once. A
+   short break is then not heard.
+2. **It goes on where it broke off.** A browser that asks for the rest of its stream, or joins
+   again and says how far it had played, gets the sound from that moment on, if it is among the
+   last 120 seconds. Otherwise it gets the live program.
+3. **It plays silence during a break**, where the browser can play two things at once. The phone
+   then sees an app that plays, and lets it go on. It uses some battery, only while the music is
+   gone, and it ends after 10 minutes, when songs give up too.
+
+**What this cannot do.** A station that nobody listened to has nothing kept, and sends only a few
+seconds ahead when fig joins it. Until the first break, the reserve is as long as that. The first
+break is therefore heard, and after it the listener is that much behind the live program, with as
+much in reserve. Waiting a minute before the first sound, or playing a little too slowly to
+gather a reserve, would both be worse.
+
+The iPhone and the Android phone took the simple answer, a stream without a length and with status
+200, so no length has to be made up. No iPad has been tried yet.
 
 ## 5. Safety
 
@@ -146,7 +171,8 @@ the search or plays a station.
 | The station sends HLS (`.m3u8`) | Says that this kind of station does not work yet. Search leaves them out where the directory marks them |
 | It sends no names | Shows only the station |
 | The names are in an old encoding | Reads UTF-8, else Windows-1252 |
-| Two devices play the same station | One connection to it, and the devices may be a few seconds apart |
+| Two devices play the same station | One connection to it, and the devices may be up to two minutes apart |
+| The station itself breaks off | fig joins it again. Listeners keep their connection, and hear what is left in reserve |
 | Four other stations are playing | Says so, and names the limit |
 | A phone call interrupts it | Stops, and Play joins the live program |
 | The directory does not answer | Adding by address still works |
@@ -156,18 +182,11 @@ the search or plays a station.
 One table, `radio_stations`: id, name, address, kind of sound, bit rate, position, and when it
 was added. At most 200 stations. It is part of the normal backup.
 
-## 9. How it could be built
+## 9. How it is built
 
-1. The lab page for a live stream, and a trial on a real iPad and iPhone. **Needs the owner.**
-2. The safe fetcher: plain HTTP, redirects, limits, and tests with hostile answers.
-3. The stream: names, sharing, limits, and conversion.
-4. The stations: table, routes, and trying an address.
-5. The player: radio beside the playlist, Media Session, the sleep timer, and coming back.
-6. The Radio tab, the player bar, and the last names.
-7. The directory search.
-8. The smoke test, with a made-up station on the same machine, and the docs.
-
-Task 2 gets a security review of its own before it is merged.
+The trial page came first. The rest is seven tasks in [the plan](plans/fig-radio.md): the safe
+fetcher, the stations, the stream, the player, the tab and the player bar, the directory, and the
+smoke test. The fetcher gets a security review of its own before it is merged.
 
 ## 10. Decided
 
@@ -181,6 +200,8 @@ Task 2 gets a security review of its own before it is merged.
 
 - Radio Browser: [the API](https://api.radio-browser.info), which asks apps to look up its
   list of servers first and to say who they are.
+- Android and sound in the background: [the rule in Android
+  17](https://developer.android.com/about/versions/17/changes/bg-audio).
 - iPads and partial answers: [an FFmpeg user's report](https://ffmpeg.org/pipermail/ffmpeg-user/2021-January/051348.html)
   and [an Icecast patch from 2008](https://lists.xiph.org/pipermail/icecast/2008-August/011286.html).
-  Neither is recent or official, which is why task 1 comes first.
+  Neither is recent or official, which is why the trial came first.
