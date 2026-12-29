@@ -40,6 +40,7 @@ HOST_INTERVALS: dict[str, float] = {
     "labs.api.listenbrainz.org": 1.0,
 }
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_IPV6 = ipaddress.IPv6Network("2000::/3")  # all that is given out for the public internet
 
 _NAMES = ("next", "blocked")  # the fields of _Times
 
@@ -216,6 +217,9 @@ def is_public(address: str) -> bool:
             ip = ip.ipv4_mapped
         elif ip in _NAT64:
             ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        elif ip not in _IPV6:
+            # Python calls some old forms global, and those may hold a private IPv4 address.
+            return False
     return ip.is_global and not ip.is_multicast
 
 
