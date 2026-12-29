@@ -75,6 +75,10 @@ export interface Player {
   readonly sleep: ReadonlySignal<Sleep>
   /** Starts it with a number of minutes, or for the end of the song. Null turns it off. */
   setSleep: (choice: Sleep) => void
+  /** Looks at the clock of the sleep timer. For the radio, where the page's own timers stand still. */
+  checkSleep: () => void
+  /** The time was up while no song played. The radio may be on. */
+  onSleepOver: (callback: () => void) => void
   /** The tracks by id, for everything that shows rows. */
   readonly tracks: TrackCache
   readonly shown: ReadonlySignal<Shown | null>
@@ -176,6 +180,7 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
   let sounding = false
   /** The row the sleep timer stopped after, until another one starts. */
   let sleptAfter: string | null = null
+  let sleepOver = () => {}
 
   // What it is built on
 
@@ -688,7 +693,11 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
    * is called wherever another song could start, and with what was heard until now.
    */
   function checkSleep(): void {
-    if (!sleep.check(sounding)) return
+    const counted = typeof sleep.state.peek() === 'number'
+    if (!sleep.check(sounding)) {
+      if (counted && sleep.state.peek() === null) sleepOver()
+      return
+    }
     // Between two songs the last one has ended already.
     if (pending.peek()?.how === 'auto' && !audible()) batch(fallAsleep)
     else plan()
@@ -1218,6 +1227,8 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
     seek,
     sleep: sleep.state,
     setSleep,
+    checkSleep,
+    onSleepOver: (callback) => (sleepOver = callback),
     tracks,
     shown,
     playing,

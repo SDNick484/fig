@@ -1,8 +1,14 @@
-// The one player of the page. Its workings are in createPlayer.ts.
+// The two players of the page, one for songs and one for radio, and what joins them. Their workings
+// are in createPlayer.ts and in radio/player.ts.
 import { effect } from '@preact/signals'
 import { api, profileId } from '../api/client'
 import { warmMoodbar } from '../moodbar/fetch'
 import { currentProfile } from '../profiles/current'
+import { createRadioPlayer, type RadioPlayer } from '../radio/player'
+import { quietAudio, silenceWorks } from '../radio/silence'
+import { stations } from '../radio/stations'
+import { commands } from './commands'
+import { createControls, type Controls } from './controls'
 import { createPlayer, type Player } from './createPlayer'
 import { createEngine } from './engine'
 import { twoPlayersWork } from './gapless'
@@ -44,15 +50,17 @@ function storage(): Storage | null {
 
 let codecs: string[] | null = null
 
+const timers = {
+  set: (run: () => void, ms: number) => setTimeout(run, ms),
+  clear: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+}
+
 export const player: Player = createPlayer({
   engine: createEngine({ audio, spare }),
   unlock,
   storage: storage(),
   page: { window, document },
-  timers: {
-    set: (run, ms) => setTimeout(run, ms),
-    clear: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-  },
+  timers,
   playable: () => (codecs ??= playableCodecs()),
   request: (path, { method, body, profileId: profile, keepalive }) =>
     api(path, { method, body, profile, keepalive }),
@@ -65,8 +73,25 @@ export const player: Player = createPlayer({
 /** The tracks of the working playlist by id. The playlist pane reads its rows here. */
 export const tracks = player.tracks
 
-connectMediaSession(player)
-connectTitle(player)
+/** Stations. It has an element of its own, so that a song stays where it is. */
+export const radio: RadioPlayer = createRadioPlayer({
+  audio: new Audio(),
+  createSilence: silenceWorks(navigator) ? quietAudio : null,
+  stations,
+  volume,
+  request: (path, signal) => api(path, { signal }),
+  page: { window, document },
+  timers,
+  onTick: player.checkSleep,
+})
+
+/** The buttons, for whichever of the two is in use. The player bar and the lock screen take these. */
+export const controls: Controls = createControls(player, radio)
+commands.current = { ...commands.current, togglePlay: controls.togglePlay }
+
+const inUse = { ...player, ...controls }
+connectMediaSession(inUse)
+connectTitle(inUse)
 effect(() => {
   audio.volume = volume.value
   if (spare) spare.volume = volume.value

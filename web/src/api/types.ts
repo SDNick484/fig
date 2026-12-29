@@ -14,4 +14,10 @@ interface PlayEvent { id: string; trackId: number; kind: 'play' | 'skip';
 interface Profile { id: number; name: string; color: string; settings: ProfileSettings }
 interface ProfileSettings { moodbarStyle: 'normal' | 'angry' | 'frozen' | 'happy' | 'system' }
 
-export type { AlbumRef, PlayEvent, Profile, ProfileSettings, Track, TrackStats }
+interface Station { id: number; name: string; kind: 'mp3' | 'aac' | 'other';
+  bitrate: number | null }           // kbps
+type RadioProblem = 'no_answer' | 'not_a_stream' | 'too_many'
+/** What a station plays now, or why it does not. */
+interface RadioNow { title: string | null; problem: RadioProblem | null }
+
+export type { AlbumRef, PlayEvent, Profile, ProfileSettings, RadioNow, RadioProblem, Station, Track, TrackStats }
