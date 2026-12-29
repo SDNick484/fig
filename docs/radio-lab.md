@@ -18,7 +18,7 @@ It takes about 20 minutes for each device.
    your server.
 2. Turn the volume up. Disconnect Bluetooth speakers and headphones, or note that you
    used them.
-3. Do cases 1 to 5 in order, then the extra one if you have time. Tap a case, read its
+3. Do cases 1 to 5 in order, then 6 to 8 and the extra one if you have time. Tap a case, read its
    steps, and follow them. Case 1 also picks the stream that the others use.
 4. To lock, press the top button (iPad) or the side button (iPhone).
 5. After each case, tap what you heard. The page cannot hear.
@@ -37,6 +37,9 @@ no name.
 | 3 | Pause, play, next, and previous on the lock screen | Whether Play can join the live program again from the lock screen, also after two minutes |
 | 4 | The server ends the stream every 45 seconds | Whether the page can join again by itself while locked. If not, the server has to hide every break from the device |
 | 5 | Airplane mode on, and off again | Whether radio comes back after a loss of Wi-Fi while locked, or only once someone unlocks |
+| 6 | Case 5, with 30 seconds of sound held in the browser | Whether a short loss of Wi-Fi is heard at all |
+| 7 | Case 5, with a clip that nobody hears playing while the music is gone | Whether that keeps the device from taking away the sound or the network, so that radio comes back while locked |
+| 8 | Case 5 with both | What radio should do |
 | Extra | Case 2 with the other kind of answer | Whether the kind of answer matters while locked |
 
 In a result, "back after" is the time from the last sound to the next. "The slowest timer"
@@ -52,7 +55,7 @@ Fill in one row for each device: "yes", "no", or a few words.
 | iPad | | | | | |
 | iPhone, in Safari (2026-12-27, iOS version not noted) | All four. AAC with a made-up length took 10 seconds to begin | Five minutes on one connection. The name was not noted | Pause worked. The buttons were gone once the screen went dark, so Play could not be tried | Yes, while locked | Only after unlocking |
 | iPad, home screen app (optional) | | | | | |
-| Android phone, in Chrome (2026-12-28, versions not noted) | Three. AAC with a made-up length failed | Five minutes on one connection. The name was not noted | The buttons stayed after a pause, also with the screen dark. Next, previous, and the two-minute pause were not seen by the server | Not tried | Only after unlocking, in a second run too |
+| Android phone, in Chrome (2026-12-28, versions not noted) | Three. AAC with a made-up length failed | Five minutes on one connection. The name was not noted | The buttons stayed after a pause, also with the screen dark. Next, previous, and the two-minute pause were not seen by the server | Not tried | Only after unlocking, in a second run too. See cases 5 to 8 below |
 
 ### What the iPhone showed
 
@@ -76,8 +79,39 @@ Fill in one row for each device: "yes", "no", or a few words.
   a while (`kStopInBackground` in `features.cc` and `page_scheduler_impl.cc`, read on 2026-12-28),
   and Android may freeze an app that no longer plays. Not proven.
 - After a break, Chrome first asks for the rest of the stream by itself, with a range.
-- Not tried, and useful on both systems: silence that plays during a break, and a longer reserve of
-  sound in the browser, so that a short break is never heard.
+- Tried on 2026-12-29, below: silence that plays during a break, and a longer reserve of sound in
+  the browser.
+
+### Cases 5 to 8 on the Android phone
+
+Android 17 and Chrome 159, on 2026-12-29, run over a USB cable. The phone was locked 4 seconds after
+Start and stayed locked. Airplane mode went on and Wi-Fi off for 20 or 60 seconds. Wi-Fi was back 5
+to 8 seconds after it was turned on again. One run each.
+
+| Case | Without Wi-Fi | Sound was gone for | What happened, still locked |
+|---|---|---|---|
+| 5: nothing added | 20 s | For good | The stream was back after 21 seconds. The device paused it 0.2 seconds later |
+| 6: 30 seconds in reserve | 20 s | 7 s | The first connection went on |
+| 7: silence | 20 s | 22 s | It came back and stayed |
+| 8: both | 20 s | 6 s | The first connection went on |
+| 6: 30 seconds in reserve | 60 s | For good | No request reached the server in the 37 seconds between the return of Wi-Fi and the end of the run |
+| 8: both | 60 s | 36 s, and 2 s more | It came back 2 seconds after Wi-Fi did, and stayed |
+
+- Silence during a break is what brings radio back. Without it, the sound did not stay back in either
+  run in which the player ran dry for more than 10 seconds. With it, it did in both.
+- The page was not asleep: its timers ran at most 1.5 seconds late in every run. The likely reason is
+  that Android limits an app in the background once it no longer plays: Android 17 refuses it sound
+  without a foreground service ([background audio
+  hardening](https://developer.android.com/about/versions/17/changes/bg-audio)), and its network
+  seems to be cut as well. That fits what was seen, and it is not proven.
+- 30 seconds in reserve is a little too short for 20 seconds without Wi-Fi. With the time to find
+  Wi-Fi again and for the old connection to go on, the sound was needed for about 37 seconds.
+- The 2 seconds more in case 8, and a second join in case 7, were a mistake in the page: a try that
+  waited for its turn broke off the stream that had just come back. It is corrected since.
+- No run asked for the rest of a stream with a range, so that part of case 6 is only tried on a
+  computer.
+- Not covered: a phone without a cable, which may sleep more deeply (it was told that it had no
+  power, but a cable can still keep it awake), mobile data, and an iPhone.
 
 ### Tried on a computer
 

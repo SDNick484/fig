@@ -21,8 +21,10 @@ TYPES = {"live.mp3": "audio/mpeg", "live.aac": "audio/aac"}
 @pytest.fixture(autouse=True)
 def _no_requests_yet() -> Iterator[None]:
     lab_live._requests.clear()
+    lab_live._begun.clear()
     yield
     lab_live._requests.clear()
+    lab_live._begun.clear()
 
 
 @pytest.fixture(scope="module")
@@ -118,7 +120,7 @@ def test_the_partial_answer_without_a_range_it_knows(client: TestClient, wish: s
 @pytest.mark.parametrize(
     ("path", "status"),
     [("whole/other.mp3", 404), ("other/live.mp3", 400), ("whole/live.mp3?cut=0", 400),
-     ("whole/live.mp3?cut=99999", 400)],
+     ("whole/live.mp3?cut=99999", 400), ("whole/live.mp3?reserve=61", 400)],
 )  # fmt: skip
 def test_what_it_refuses(client: TestClient, path: str, status: int) -> None:
     assert client.get(f"/api/lab/live/{path}").status_code == status
@@ -160,6 +162,70 @@ def test_everyone_hears_the_same_moment(monkeypatch: pytest.MonkeyPatch) -> None
     one = asyncio.run(first(1000.0))
     later = asyncio.run(first(1001.0))
     assert later[: -10 * 2] == one[10 * 2 :]
+
+
+@pytest.mark.usefixtures("quick")
+@pytest.mark.parametrize(("query", "seconds"), [("", BURST_SECONDS), ("&reserve=30", 30)])
+def test_a_reserve_comes_first(client: TestClient, query: str, seconds: int) -> None:
+    client.get(f"/api/lab/live/whole/live.mp3?cut=5{query}")
+    (stream,) = client.get("/api/lab/live/requests").json()
+    assert stream["bytes"] == pytest.approx(seconds * 16_000, abs=400)
+
+
+def _at(monkeypatch: pytest.MonkeyPatch, now: float) -> None:
+    """A request at this moment gets what is there, and is over."""
+    ticks = iter([0.0, 0.0, 10.0, 10.0])
+    monkeypatch.setattr(lab_live, "_steady", lambda: next(ticks, 10.0))
+    monkeypatch.setattr(lab_live, "STEP_SECONDS", 0)
+    monkeypatch.setattr(lab_live, "_clock", lambda: now)
+
+
+@pytest.mark.usefixtures("ready")
+@pytest.mark.parametrize("name", TYPES)
+def test_with_a_reserve_a_broken_stream_goes_on_at_the_same_byte(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    url = f"/api/lab/live/whole/{name}?n=7&cut=5&reserve=30"
+    _at(monkeypatch, 1000.0)
+    whole = client.get(url, headers={"Range": "bytes=0-"})
+    assert whole.status_code == 200
+    kept = 100_001  # in the middle of a frame
+    _at(monkeypatch, 1020.0)
+    rest = client.get(url, headers={"Range": f"bytes={kept}-"})
+    assert rest.status_code == 206
+    assert rest.headers["content-range"] == f"bytes {kept}-{MADE_UP_LENGTH - 1}/*"
+    assert rest.content.startswith(whole.content[kept:])
+    # And everything since, so that the reserve is full again.
+    per_second = len(whole.content) / 30
+    assert len(rest.content) == pytest.approx(50 * per_second - kept, abs=per_second)
+
+
+@pytest.mark.usefixtures("ready")
+def test_a_stream_that_broke_long_ago_goes_on_with_a_whole_frame(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = "/api/lab/live/whole/live.mp3?n=7&cut=5&reserve=30"
+    _at(monkeypatch, 1000.0)
+    client.get(url)
+    _at(monkeypatch, 9000.0)
+    rest = client.get(url, headers={"Range": "bytes=100001-"})
+    assert rest.status_code == 206
+    assert rest.content[0] == 0xFF
+    assert len(rest.content) == pytest.approx(30 * 16_000, abs=400)
+
+
+@pytest.mark.usefixtures("ready")
+@pytest.mark.parametrize("query", ["n=8&reserve=30", "n=7", "reserve=30"])
+def test_nothing_to_go_on_with(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, query: str
+) -> None:
+    _at(monkeypatch, 1000.0)
+    client.get("/api/lab/live/whole/live.mp3?n=7&cut=5&reserve=30")
+    _at(monkeypatch, 1001.0)
+    response = client.get(
+        f"/api/lab/live/whole/live.mp3?cut=5&{query}", headers={"Range": "bytes=100001-"}
+    )
+    assert response.status_code == 200
 
 
 def test_a_listener_who_falls_behind_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:

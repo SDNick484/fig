@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { startRadioLab, type RadioLabDeps } from './radio'
+import { quietClip, startRadioLab, type RadioLabDeps } from './radio'
 import html from './radio.html?raw'
 
 let audio: HTMLAudioElement
@@ -8,6 +8,7 @@ let actions: Map<string, ((details: MediaSessionActionDetails) => void) | null>
 let session: NonNullable<RadioLabDeps['mediaSession']>
 let pause: ReturnType<typeof vi.fn<() => void>>
 let names: number
+let silence: { play: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; on: boolean }
 
 const answers: Record<string, () => unknown> = {
   now: () => ({ name: `Test song ${++names}` }),
@@ -28,7 +29,16 @@ function setup(overrides: Partial<RadioLabDeps> = {}) {
     metadata: null,
     setActionHandler: (action, handler) => void actions.set(action, handler),
   }
+  silence = {
+    on: false,
+    play: vi.fn(() => {
+      silence.on = true
+      return Promise.resolve()
+    }),
+    pause: vi.fn(() => void (silence.on = false)),
+  }
   startRadioLab(root, {
+    createSilence: () => silence as unknown as HTMLAudioElement,
     createAudio: () => {
       audio = document.createElement('audio')
       audio.play = play
@@ -234,6 +244,95 @@ test('case 5 notices the silence, tries ever less often, and at once when the ne
   // The silence before it was noticed counts too.
   expect(text()).toMatch(/of which 0:1[23] broken off/)
   expect(text()).toMatch(/no sound for 10 s\): back after 12\.\d s, screen locked, tries 3/)
+})
+
+test('case 6 asks for a reserve of 30 seconds, also when it joins again, and plays no silence', () => {
+  open(/^Case 6:/)
+  expect(source()).toContain('reserve=30')
+  emit('playing')
+  emit('ended')
+  expect(play).toHaveBeenCalledTimes(2)
+  expect(source()).toContain('reserve=30')
+  expect(silence.play).not.toHaveBeenCalled()
+})
+
+test('case 7 plays silence only while the music is gone', async () => {
+  open(/^Case 7:/)
+  expect(source()).not.toContain('reserve')
+  // The tap lets it play later, when nobody taps.
+  expect(silence.play).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(silence.on).toBe(false)
+  emit('playing')
+  hide(true)
+  await sound(3)
+  expect(silence.on).toBe(false)
+  emit('waiting')
+  expect(silence.on).toBe(true)
+  emit('playing')
+  expect(silence.on).toBe(false)
+  emit('error')
+  expect(silence.on).toBe(true)
+  hide(false)
+  click('End this case')
+  expect(silence.on).toBe(false)
+})
+
+test('a try that still waits for its turn is dropped once the sound is back', async () => {
+  open(/^Case 7:/)
+  emit('playing')
+  hide(true)
+  // The first try is at once. It is slow to answer, so a second one gets a time.
+  await vi.advanceTimersByTimeAsync(10_000)
+  const first = source()
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(source()).toBe(first)
+  emit('playing')
+  await sound(3)
+  expect(source()).toBe(first)
+  expect(silence.on).toBe(false)
+})
+
+test('a pause ends the silence too', async () => {
+  open(/^Case 7:/)
+  await vi.advanceTimersByTimeAsync(0)
+  emit('playing')
+  emit('waiting')
+  actions.get('pause')?.({ action: 'pause' })
+  expect(silence.on).toBe(false)
+  emit('waiting')
+  expect(silence.on).toBe(false)
+})
+
+test('case 8 has both', () => {
+  open(/^Case 8:/)
+  expect(source()).toContain('reserve=30')
+  expect(silence.play).toHaveBeenCalled()
+})
+
+test('the clip of silence is long enough to count as music, and is not all zeros', async () => {
+  const blob = quietClip()
+  const bytes = new DataView(await blob.arrayBuffer())
+  expect(blob.type).toBe('audio/wav')
+  const rate = bytes.getUint32(24, true)
+  const samples = Array.from({ length: (bytes.byteLength - 44) / 2 }, (_, at) =>
+    Math.abs(bytes.getInt16(44 + at * 2, true)))
+  // Chrome gives a clip of up to 5 seconds no place on the lock screen.
+  expect(samples.length / rate).toBeGreaterThan(5)
+  const loudest = Math.max(...samples)
+  // Chrome takes less than -72 dB for silence. Nobody hears 20 Hz at -60 dB.
+  expect(loudest).toBeGreaterThan(20)
+  expect(loudest).toBeLessThan(40)
+})
+
+test('the log says when a hidden page was asleep', async () => {
+  open(/^Case 5:/)
+  emit('playing')
+  hide(true)
+  vi.setSystemTime(Date.now() + 42_000)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(localStorage.getItem('fig-radio-lab-log'))
+    .toMatch(/no timer ran for 4\d\.\d s, screen locked/)
 })
 
 test('a break that is still open when the case ends', () => {

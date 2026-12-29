@@ -4,6 +4,10 @@ It stands in for a radio station: it never ends by itself, has no length, and is
 as it plays, after a short burst. Everybody hears the same moment. What each device asked for
 is kept in memory, because the ranges a device asks for are half of what the lab is there to
 learn.
+
+With `reserve`, a device gets that many seconds ahead, and a stream that broke goes on at the
+byte where it broke. Chrome asks for that by itself. Without it, Chrome gets the stream from its
+beginning, and drops as many bytes as it already had: silence for as long as it had played.
 """
 
 import asyncio
@@ -57,6 +61,8 @@ BURST_SECONDS = 4
 STEP_SECONDS = 0.25
 # A listener this far behind is dropped, as a real station would.
 BEHIND_SECONDS = 15
+# A stream that broke longer ago than this goes on with the live program instead.
+KEPT_SECONDS = 120
 LONGEST_SECONDS = 1800
 # The length that is made up for a sound that has none.
 MADE_UP_LENGTH = 100_000_000_000
@@ -82,6 +88,8 @@ class LiveName(ApiModel):
 
 
 _requests: deque[LiveRequest] = deque(maxlen=100)
+# The first frame of each stream with a reserve, by its sound and the number in its address.
+_begun: dict[tuple[str, int], int] = {}
 
 
 def frames(data: bytes, name: str) -> list[bytes]:
@@ -107,10 +115,28 @@ def _loop(data_dir: Path, name: str) -> list[bytes]:
     return frames(path.read_bytes(), name)[_SKIP_FRAMES : _SKIP_FRAMES + count]
 
 
-async def _live(sound: list[bytes], note: LiveRequest, seconds: int) -> AsyncIterator[bytes]:
+def _go_on(sound: list[bytes], begun: int, byte: int) -> tuple[int, int]:
+    """The frame that holds this byte of a stream that began with `begun`, and where in it."""
+    loops, left = divmod(byte, sum(map(len, sound)))
+    frame = begun + loops * len(sound)
+    while left >= (size := len(sound[frame % len(sound)])):
+        left -= size
+        frame += 1
+    return frame, left
+
+
+async def _live(
+    sound: list[bytes],
+    note: LiveRequest,
+    seconds: int,
+    start: tuple[int, int] | None = None,
+) -> AsyncIterator[bytes]:
     began = _steady()
     per_second = len(sound) / LOOP_SECONDS
-    first = int((_clock() - BURST_SECONDS) * per_second)
+    # Frames are counted from the start of the clock, and everybody gets them up to now.
+    live = _clock() * per_second
+    first, skip = start or (int(live - BURST_SECONDS * per_second), 0)
+    most = live - first + BEHIND_SECONDS * per_second
     sent = 0
     note.ended_by = "device"  # unless the loop below comes to its end
     try:
@@ -119,13 +145,14 @@ async def _live(sound: list[bytes], note: LiveRequest, seconds: int) -> AsyncIte
             if passed >= seconds:
                 note.ended_by = "server"
                 return
-            due = int((passed + BURST_SECONDS) * per_second)
-            if due - sent > (BURST_SECONDS + BEHIND_SECONDS) * per_second:
+            due = int(live + passed * per_second) - first
+            if due - sent > most:
                 note.ended_by = "too slow"
                 return
             if due > sent:
                 piece = b"".join(sound[(first + at) % len(sound)] for at in range(sent, due))
                 sent = due
+                piece, skip = piece[skip:], 0
                 yield piece
                 note.bytes += len(piece)
             await _sleep(STEP_SECONDS)
@@ -150,6 +177,8 @@ async def live(
     name: str,
     request: Request,
     cut: Annotated[int, Query(ge=1, le=LONGEST_SECONDS)] = LONGEST_SECONDS,
+    reserve: Annotated[int | None, Query(ge=1, le=60)] = None,
+    n: int | None = None,
 ) -> Response:
     """The stream. `whole` ignores a range, and `partial` makes up a length to answer one."""
     if name not in SOUNDS:
@@ -170,6 +199,24 @@ async def live(
                 headers["Content-Range"] = f"bytes {start}-{last}/{MADE_UP_LENGTH}"
                 if last - start < PROBE_BYTES:
                     probe = last - start + 1
+    begin = None
+    if reserve is not None:
+        per_second = len(sound) / LOOP_SECONDS
+        live_frame = int(_clock() * per_second)
+        begin = (int(live_frame - reserve * per_second), 0)
+        begun = _begun.get((name, n)) if n is not None else None
+        byte = int(found[1]) if found else 0
+        if begun is not None and found and not found[2] and 0 < byte < MADE_UP_LENGTH:
+            status = 206
+            total = MADE_UP_LENGTH if answer == "partial" else "*"
+            headers["Content-Range"] = f"bytes {byte}-{MADE_UP_LENGTH - 1}/{total}"
+            again = _go_on(sound, begun, byte)
+            if live_frame - KEPT_SECONDS * per_second <= again[0] <= live_frame:
+                begin = again
+        elif n is not None and probe is None:
+            if len(_begun) >= 100:
+                del _begun[next(iter(_begun))]
+            _begun[name, n] = begin[0]
     note = LiveRequest(
         at=int(_clock() * 1000),
         file=name,
@@ -184,4 +231,4 @@ async def live(
         body = b"".join(sound)
         body = (body * (probe // len(body) + 1))[:probe]
         return Response(body, status, headers, media_type)
-    return StreamingResponse(_live(sound, note, cut), status, headers, media_type)
+    return StreamingResponse(_live(sound, note, cut, begin), status, headers, media_type)

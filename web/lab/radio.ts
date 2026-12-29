@@ -2,7 +2,7 @@
 // the screen locked. The stream comes from fig itself, so no station is asked for anything.
 import { MEDIA_EVENTS, about, copyControls, el, openLog, tap, type Child, type Clock } from './shared'
 
-const VERSION = 1
+const VERSION = 2
 const LOG_KEY = 'fig-radio-lab-log'
 const ANSWER_KEY = 'fig-radio-lab-answer'
 // timeupdate and progress fire several times a second, which would bury the rest.
@@ -15,6 +15,9 @@ const WAY_MS = 8000
 // The waits that songs use, in player/engine.ts. The first try after a break is at once.
 const RETRY_MS = [1000, 2000, 4000, 8000, 15_000]
 const CUT_SECONDS = 45
+const RESERVE_SECONDS = 30
+// A hidden page that ran no timer for this long was asleep.
+const ASLEEP_MS = 5000
 const ACTIONS: MediaSessionAction[] = ['play', 'pause', 'previoustrack', 'nexttrack']
 
 type Answer = 'whole' | 'partial'
@@ -40,6 +43,10 @@ interface Case {
   cut?: boolean
   /** With the kind of answer that case 1 did not choose. */
   other?: boolean
+  /** The browser holds half a minute of sound, and a broken stream goes on where it broke. */
+  reserve?: boolean
+  /** A clip that nobody hears plays while the music is gone. */
+  silence?: boolean
 }
 
 const HEAR = 'You will hear a tone with a beat every second. It climbs, and starts low again.'
@@ -56,6 +63,18 @@ const LOCKED: Pick<Case, 'minutes' | 'steps' | 'heard'> = {
     'No breaks, but the name stood still',
     'The sound broke or stopped',
   ],
+}
+
+const AWAY: Pick<Case, 'steps' | 'heard'> = {
+  steps: [
+    HEAR,
+    'Tap Start, lock the screen, and wait 20 seconds.',
+    'Open Control Center on the lock screen. Turn airplane mode on, and check that Wi-Fi is off.',
+    'Wait until the sound stops, and 20 seconds more.',
+    'Turn airplane mode off. Do not unlock. Wait up to one minute for the sound.',
+    'Unlock, wait 10 seconds, and tap End this case.',
+  ],
+  heard: ['It came back while locked', 'It came back after I unlocked', 'It never came back'],
 }
 
 const CASES: Case[] = [
@@ -96,24 +115,45 @@ const CASES: Case[] = [
     ],
     heard: ['It came back each time', 'It came back once or twice', 'It never came back'],
   },
-  {
-    id: '5',
-    title: 'Case 5: Wi-Fi goes away and comes back',
-    steps: [
-      HEAR,
-      'Tap Start, lock the screen, and wait 20 seconds.',
-      'Open Control Center on the lock screen. Turn airplane mode on, and check that Wi-Fi is off.',
-      'Wait until the sound stops, and 20 seconds more.',
-      'Turn airplane mode off. Do not unlock. Wait up to one minute for the sound.',
-      'Unlock, wait 10 seconds, and tap End this case.',
-    ],
-    heard: ['It came back while locked', 'It came back after I unlocked', 'It never came back'],
-  },
+  { id: '5', title: 'Case 5: Wi-Fi goes away and comes back', ...AWAY },
+  { id: '6', title: 'Case 6: case 5 with 30 seconds in reserve', reserve: true, ...AWAY },
+  { id: '7', title: 'Case 7: case 5 with silence during the break', silence: true, ...AWAY },
+  { id: '8', title: 'Case 8: case 5 with both', reserve: true, silence: true, ...AWAY },
   { id: '2-other', title: 'Extra: case 2 with the other kind of answer', other: true, ...LOCKED },
 ]
 
+/**
+ * Ten seconds of a tone too low and too faint to hear. Chrome gives a clip of 5 seconds or less no
+ * place on the lock screen, and takes what is below -72 dB for no sound. This is at -60 dB.
+ */
+export function quietClip(): Blob {
+  const rate = 8000
+  const count = rate * 10
+  const wav = new DataView(new ArrayBuffer(44 + count * 2))
+  const word = (at: number, letters: string) =>
+    [...letters].forEach((letter, i) => wav.setUint8(at + i, letter.charCodeAt(0)))
+  word(0, 'RIFF')
+  wav.setUint32(4, 36 + count * 2, true)
+  word(8, 'WAVEfmt ')
+  wav.setUint32(16, 16, true)
+  wav.setUint16(20, 1, true)
+  wav.setUint16(22, 1, true)
+  wav.setUint32(24, rate, true)
+  wav.setUint32(28, rate * 2, true)
+  wav.setUint16(32, 2, true)
+  wav.setUint16(34, 16, true)
+  word(36, 'data')
+  wav.setUint32(40, count * 2, true)
+  for (let i = 0; i < count; i++) {
+    wav.setInt16(44 + i * 2, Math.round(33 * Math.sin((2 * Math.PI * 20 * i) / rate)), true)
+  }
+  return new Blob([wav.buffer], { type: 'audio/wav' })
+}
+
 export interface RadioLabDeps extends Clock {
   createAudio: () => HTMLAudioElement
+  /** Plays quietClip() over and over. */
+  createSilence: () => HTMLAudioElement
   fetch: (url: string, init?: RequestInit) => Promise<Response>
   mediaSession?: {
     metadata: MediaMetadata | null
@@ -135,6 +175,7 @@ interface Break {
 interface Run {
   spec: Case
   audio: HTMLAudioElement
+  silence: HTMLAudioElement | undefined
   answer: Answer
   file: File
   /** What the listener asked for. While it is paused, nothing that happens is a break. */
@@ -191,8 +232,9 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
     }
   }
 
-  const url = (file: File, answer: Answer, cut?: boolean) =>
-    `/api/lab/live/${answer}/${file}?n=${now()}${cut ? `&cut=${CUT_SECONDS}` : ''}`
+  const url = (file: File, answer: Answer, { cut, reserve }: Partial<Case> = {}) =>
+    `/api/lab/live/${answer}/${file}?n=${now()}${cut ? `&cut=${CUT_SECONDS}` : ''}` +
+    (reserve ? `&reserve=${RESERVE_SECONDS}` : '')
 
   /** What the server saw, for the report. Fetched ahead: copying cannot wait for an answer. */
   async function readRequests(): Promise<void> {
@@ -333,6 +375,7 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
     const current: Run = {
       spec,
       audio: deps.createAudio(),
+      silence: spec.silence ? deps.createSilence() : undefined,
       answer: spec.other ? other : best,
       file: 'live.mp3',
       wanted: 'on',
@@ -361,8 +404,30 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
     listen(current.audio, spec.id, current.abort.signal, (type) => mediaEvent(current, type))
     showRunning(spec, undefined, () => finish(current))
     connectMediaSession(current)
+    allowSilence(current)
     join(current)
     current.ticker = setInterval(() => tick(current), TICK_MS)
+  }
+
+  // Played once inside the tap, so that the browser lets it play later, when nobody taps.
+  function allowSilence(current: Run): void {
+    const { silence } = current
+    if (!silence) return
+    silence.play().then(
+      () => {
+        if (!openBreak(current)) silence.pause()
+      },
+      (error: unknown) => log(`case ${current.spec.id} silence refused ${errorName(error)}`),
+    )
+  }
+
+  function playSilence(current: Run, why: string): void {
+    const { silence } = current
+    if (!silence || current.sounded === null) return
+    log(`case ${current.spec.id} silence on: ${why}`)
+    silence.play().catch((error: unknown) => {
+      log(`case ${current.spec.id} silence refused ${errorName(error)}`)
+    })
   }
 
   const openBreak = (current: Run) => {
@@ -382,7 +447,7 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
     current.moved = now()
     current.position = 0
     log(`case ${current.spec.id} joins ${wayName(current.file, current.answer)}, ${screen(isHidden())}`)
-    current.audio.src = url(current.file, current.answer, current.spec.cut)
+    current.audio.src = url(current.file, current.answer, current.spec)
     current.audio.play().then(
       () => log(`case ${current.spec.id} play() ok`),
       (error: unknown) => {
@@ -405,6 +470,7 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
     if (!open) {
       open = { at: since, why, hidden: isHidden(), tries: 0 }
       current.breaks.push(open)
+      playSilence(current, why)
       say('The sound broke off. Trying again...')
     }
     log(`case ${current.spec.id} lost: ${why}, try ${open.tries + 1}`)
@@ -428,6 +494,7 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
       return
     }
     if (current.wanted === 'paused') return
+    if (type === 'waiting') playSilence(current, 'the player waits for data')
     if (type === 'ended') lost(current, 'the stream ended')
     else if (type === 'error') lost(current, `media error ${audio.error?.code ?? ''}`.trim())
     // A browser says pause just before ended.
@@ -440,6 +507,9 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
 
   function sounding(current: Run): void {
     const at = now()
+    // A try that still waits for its turn would break off what has just come back.
+    stopRetry(current)
+    current.silence?.pause()
     const open = openBreak(current)
     if (current.sounded === null) {
       current.sounded = at
@@ -467,7 +537,11 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
 
   function tick(current: Run): void {
     const at = now()
-    if (isHidden()) current.slowestTick = Math.max(current.slowestTick, at - current.ticked)
+    const slept = at - current.ticked
+    if (isHidden()) current.slowestTick = Math.max(current.slowestTick, slept)
+    if (slept >= ASLEEP_MS) {
+      log(`case ${current.spec.id} no timer ran for ${(slept / 1000).toFixed(1)} s, ${screen(isHidden())}`)
+    }
     current.ticked = at
     check(current)
   }
@@ -532,6 +606,7 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
         stopRetry(current)
         // The source stays, or the device may take the player off its lock screen.
         current.audio.pause()
+        current.silence?.pause()
         say('Paused.')
         return
       }
@@ -574,6 +649,7 @@ export function startRadioLab(root: HTMLElement, deps: RadioLabDeps): void {
     if (current.ticker !== null) clearInterval(current.ticker)
     if (current.hiddenSince !== null) current.hiddenMs += at - current.hiddenSince
     silence(current.audio)
+    current.silence?.pause()
     disconnectMediaSession()
     if (current.asked) note(current, `${current.asked.action}: no sound came`)
     const silent = current.breaks.reduce((sum, one) => sum + (one.back?.after ?? at - one.at), 0)
@@ -741,6 +817,8 @@ const mount = document.getElementById('lab')
 if (mount) {
   startRadioLab(mount, {
     createAudio: () => document.createElement('audio'),
+    createSilence: () =>
+      el('audio', { src: URL.createObjectURL(quietClip()), loop: true, preload: 'auto' }),
     fetch: (url, init) => fetch(url, init),
     perfNow: () => performance.now(),
     dateNow: () => Date.now(),
