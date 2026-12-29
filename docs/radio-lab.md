@@ -52,6 +52,7 @@ Fill in one row for each device: "yes", "no", or a few words.
 | iPad | | | | | |
 | iPhone, in Safari (2026-12-27, iOS version not noted) | All four. AAC with a made-up length took 10 seconds to begin | Five minutes on one connection. The name was not noted | Pause worked. The buttons were gone once the screen went dark, so Play could not be tried | Yes, while locked | Only after unlocking |
 | iPad, home screen app (optional) | | | | | |
+| Android phone, in Chrome (2026-12-28, versions not noted) | Three. AAC with a made-up length failed | Five minutes on one connection. The name was not noted | The buttons stayed after a pause, also with the screen dark. Next, previous, and the two-minute pause were not seen by the server | Not tried | Only after unlocking, in a second run too |
 
 ### What the iPhone showed
 
@@ -63,6 +64,20 @@ Fill in one row for each device: "yes", "no", or a few words.
   locked page cannot join again. That the buttons go for the same reason is likely, and not proven.
 - Not tried: playing silence during a pause or a break. To WebKit that is a page that plays, so it
   may stay awake. It would have to begin within those 10 seconds, and it costs some battery.
+
+### What the Android phone showed
+
+- The simple answer, without a length, is enough for MP3 and for AAC here too.
+- A pause is safe: the buttons stay on the lock screen.
+- A loss of Wi-Fi is not. In the second run the server saw no request until the phone was unlocked,
+  so the page did not ask, or its requests did not get out. Which of the two is not known: the
+  page's own log was not copied.
+- One explanation that fits: Chrome for Android may freeze a hidden page once it has been silent for
+  a while (`kStopInBackground` in `features.cc` and `page_scheduler_impl.cc`, read on 2026-12-28),
+  and Android may freeze an app that no longer plays. Not proven.
+- After a break, Chrome first asks for the rest of the stream by itself, with a range.
+- Not tried, and useful on both systems: silence that plays during a break, and a longer reserve of
+  sound in the browser, so that a short break is never heard.
 
 ### Tried on a computer
 
