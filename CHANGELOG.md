@@ -94,7 +94,11 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Home screen app: a manifest and a fig icon, so that fig can be added to a home screen and open without the browser's bars, with its screens kept clear of notches and home indicators. See [docs/home-screen.md](docs/home-screen.md).
 - Sleep timer: a moon button beside shuffle and repeat stops the music after 15, 30, 45, or 60 minutes, always at the end of a song, or at the end of this one. Fixed on the way: menus at the left of a phone's screen opened partly outside it, and a long title cut off the position in the player bar.
 
-## Unreleased
+## 0.4.1 - 2026-12-26
 
 - Fewer dropouts away from home: a download of the next song that a dead spot breaks off is made again, a song that streams gets a copy in memory to go on from, and music that stopped for want of a network goes on by itself for up to 10 minutes, where it stopped trying after about 30 seconds before.
+
+## Unreleased
+
+- CI: every GitHub Action is pinned to the commit of its release, and Dependabot keeps the actions, the Python and web dependencies, and the container base images current, in one pull request per ecosystem each Monday.
 - Radio lab: a page at `/lab/radio` that tests what a device does with a live stream while locked, for the internet radio to come. See [docs/radio-lab.md](docs/radio-lab.md).
