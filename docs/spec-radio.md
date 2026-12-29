@@ -1,6 +1,7 @@
 # fig internet radio design
 
-Status: draft, for review. Nothing here is built.
+Status: approved on 2026-12-25, with the decisions in section 10. The trial page of task 1 is
+built (see [the radio lab](radio-lab.md)), and the rest waits for its results.
 Builds on: [the v1 design](spec.md), [phase 2](spec-phase-2.md), and
 [phase 3](spec-phase-3.md). Their sections still hold unless this document says otherwise.
 
@@ -103,7 +104,7 @@ At 128 kbps, an hour is about 58 MB, down to the house and, away from home, up a
 **An open question that decides the first task.** iPads and iPhones ask for the first two
 bytes of a file and expect a partial answer (206) before they play it. A live stream has no
 length, so the answer has to be made up. Reports about this are old and disagree, so the first
-task is a page like the [playback lab](playback-lab.md), tried on a real iPad and iPhone, with
+task is the [radio lab](radio-lab.md), a page like the [playback lab](playback-lab.md), tried on a real iPad and iPhone, with
 the screen locked, before anything else is built.
 
 ## 5. Safety
@@ -168,13 +169,13 @@ was added. At most 200 stations. It is part of the normal backup.
 
 Task 2 gets a security review of its own before it is merged.
 
-## 10. To decide
+## 10. Decided
 
-1. **Is one list of stations for the house right**, or should each listener have their own?
-   The design says one, because a station is like an album: part of what the house has.
-2. **Is it right that stations stay out of playlists?** It is what keeps this small.
-3. **Is Radio Browser wanted**, or is adding by address enough? Without it, task 7 falls away,
-   and no search words leave the house.
+1. **One list of stations for the house**, not one for each listener. A station is like an
+   album: part of what the house has.
+2. **Stations stay out of playlists.** It is what keeps this small.
+3. **The Radio Browser search is wanted**, next to adding by address. The words searched for
+   leave the house, and nothing else does (section 6).
 
 ## Sources
 

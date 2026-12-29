@@ -1,19 +1,15 @@
 // The playback lab (spec 7.4): what happens to audio with the screen locked.
 // Plain DOM and no framework, so nothing sits between an event and play().
 
+import { MEDIA_EVENTS, about, copyControls, el, openLog, tap, type Child } from './shared'
+
 const VERSION = 1
 const LOG_KEY = 'fig-lab-log'
-const LOG_LIMIT = 3000
 // timeupdate and progress fire several times a second, which would bury the rest.
 const THROTTLE_MS = 5000
 // A change this much later than the tone's length is reported as late.
 const LATE_MS = 1500
 
-const MEDIA_EVENTS = [
-  'loadstart', 'progress', 'suspend', 'abort', 'error', 'emptied', 'stalled', 'loadedmetadata',
-  'loadeddata', 'canplay', 'canplaythrough', 'playing', 'waiting', 'seeking', 'seeked', 'ended',
-  'durationchange', 'timeupdate', 'play', 'pause', 'ratechange', 'volumechange',
-]
 // No seekbackward or seekforward: with them, iOS shows those instead of previous and next.
 const ACTIONS: MediaSessionAction[] = ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto']
 
@@ -134,15 +130,6 @@ export interface LabDeps {
   }
 }
 
-interface Entry {
-  date: number
-  perf: number
-  text: string
-  // Set on the lines the page reads back.
-  started?: string
-  result?: { id: string; lines: string[] }
-}
-
 interface Change {
   from: number
   endedPerf: number
@@ -167,24 +154,6 @@ interface Run {
   done: boolean
 }
 
-type Child = Node | string
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> = {},
-  ...children: Child[]
-): HTMLElementTagNameMap[K] {
-  const node = Object.assign(document.createElement(tag), props)
-  node.append(...children)
-  return node
-}
-
-function tap(label: string, onClick: () => void, props: Partial<HTMLButtonElement> = {}) {
-  const node = el('button', { type: 'button', textContent: label, ...props })
-  node.addEventListener('click', onClick)
-  return node
-}
-
 let stopListening: AbortController | undefined
 
 export function startLab(root: HTMLElement, deps: LabDeps): void {
@@ -192,7 +161,8 @@ export function startLab(root: HTMLElement, deps: LabDeps): void {
   stopListening = new AbortController()
   const { signal } = stopListening
 
-  const entries = load()
+  const book = openLog(LOG_KEY, deps)
+  const { log, lastResult, interrupted } = book
   const throttled = new Map<string, number>()
   const blobs = new Map<string, string>()
   const pending = new Set<string>()
@@ -200,54 +170,6 @@ export function startLab(root: HTMLElement, deps: LabDeps): void {
   let run: Run | undefined
   let ready: boolean | undefined
   let status: HTMLElement | undefined
-
-  function load(): Entry[] {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]')
-      return Array.isArray(saved) ? (saved as Entry[]) : []
-    } catch {
-      return []
-    }
-  }
-
-  function log(text: string, extra: Partial<Entry> = {}): void {
-    entries.push({ date: deps.dateNow(), perf: Math.round(deps.perfNow()), text, ...extra })
-    if (entries.length > LOG_LIMIT) entries.splice(0, entries.length - LOG_LIMIT)
-    try {
-      // Written each time: a page killed in the background gets no chance later.
-      localStorage.setItem(LOG_KEY, JSON.stringify(entries))
-    } catch {
-      // Storage is full or refused. The log in memory is still complete.
-    }
-  }
-
-  const standalone = () =>
-    (navigator as { standalone?: boolean }).standalone === true ||
-    window.matchMedia?.('(display-mode: standalone)').matches === true
-
-  const about = () => [
-    `Version ${VERSION}`,
-    `Browser: ${navigator.userAgent}`,
-    `Home screen app: ${standalone() ? 'yes' : 'no'}`,
-  ]
-
-  function lastResult(id: string): string[] | undefined {
-    for (let at = entries.length - 1; at >= 0; at--) {
-      const result = entries[at]?.result
-      if (result?.id === id) return result.lines
-    }
-    return undefined
-  }
-
-  // The case that began last and never reported a result.
-  function interrupted(): string | undefined {
-    for (let at = entries.length - 1; at >= 0; at--) {
-      const entry = entries[at]
-      if (entry?.result) return undefined
-      if (entry?.started !== undefined) return entry.started
-    }
-    return undefined
-  }
 
   const toneUrl = (tone: Tone) => `/api/lab/tones/${tone.name}.wav?n=${deps.dateNow()}`
 
@@ -568,42 +490,12 @@ export function startLab(root: HTMLElement, deps: LabDeps): void {
       const lines = lastResult(spec.id)
       return lines ? [spec.title, ...lines.map((line) => `  ${line}`)] : []
     })
-    const lines = entries.map(
-      (entry) => `${new Date(entry.date).toISOString()} perf=${entry.perf} ${entry.text}`,
-    )
-    return ['fig playback lab', ...about(), '', ...results, '', 'Log', ...lines].join('\n')
+    return ['fig playback lab', ...about(VERSION), '', ...results, '', 'Log', ...book.lines()].join('\n')
   }
 
-  // Plain HTTP has no clipboard API, so the text is also shown, selected, to copy by hand.
-  function copyControls(): HTMLElement {
-    const out = el('div')
-    let armed = false
-    const clear = tap('Clear results', () => {
-      if (!armed) {
-        armed = true
-        clear.textContent = 'Tap again to clear'
-        return
-      }
-      entries.length = 0
-      log('results cleared')
-      showList()
-    })
-    const copy = () => {
-      const box = el('textarea', { value: report(), readOnly: true })
-      const note = el('p', { className: 'notice' })
-      out.replaceChildren(note, box)
-      box.focus()
-      box.setSelectionRange(0, box.value.length)
-      const byHand = 'To copy, touch and hold to copy the selected text in the box.'
-      let copied = false
-      try {
-        copied = document.execCommand('copy')
-      } catch {
-        // Not there. The box is.
-      }
-      note.textContent = copied ? `Copied. If pasting gives nothing: ${byHand}` : byHand
-    }
-    return el('div', {}, tap('Copy results', copy), out, clear)
+  function clearAll(): void {
+    book.clear()
+    showList()
   }
 
   function show(...children: Child[]): void {
@@ -637,8 +529,8 @@ export function startLab(root: HTMLElement, deps: LabDeps): void {
             }),
           ]),
       ...items,
-      copyControls(),
-      ...about().map((line) => el('p', { className: 'small', textContent: line })),
+      copyControls(report, clearAll),
+      ...about(VERSION).map((line) => el('p', { className: 'small', textContent: line })),
     )
   }
 
@@ -709,7 +601,7 @@ export function startLab(root: HTMLElement, deps: LabDeps): void {
       ),
       heard,
       tap('Back to the cases', showList),
-      copyControls(),
+      copyControls(report, clearAll),
     )
   }
 
@@ -742,7 +634,7 @@ export function startLab(root: HTMLElement, deps: LabDeps): void {
     { signal },
   )
 
-  log(`page loaded. ${about().join('. ')}`)
+  log(`page loaded. ${about(VERSION).join('. ')}`)
   showList()
   void deps
     .fetch(`/api/lab/tones/low.wav?n=${deps.dateNow()}`, { cache: 'no-store' })

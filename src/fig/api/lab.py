@@ -1,4 +1,4 @@
-"""Tones for the playback lab page at /lab/playback.
+"""Tones for the playback lab page at /lab/playback, and the maker of all lab sounds.
 
 They are made with ffmpeg at the first request, not at startup, so a slow or
 missing ffmpeg never delays or stops the app.
@@ -30,15 +30,13 @@ TONES = {
 _lock = threading.Lock()
 
 
-def _make(target: Path, frequency: int, seconds: int) -> None:
-    # PCM, because an encoder pads the ends and that would be heard as a gap.
+def _make(target: Path, source: str, seconds: int, options: tuple[str, ...]) -> None:
     partial = target.with_name(f"partial-{target.name}")
-    tone = f"sine=frequency={frequency}:sample_rate=44100"
     try:
-        # ffmpeg comes from PATH, and every argument is fixed here or is our own path.
+        # ffmpeg comes from PATH, and every argument is fixed in the code or is our own path.
         subprocess.run(  # noqa: S603
-            ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", tone,  # noqa: S607
-             "-t", str(seconds), "-c:a", "pcm_s16le", f"file:{partial}"],
+            ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", source,  # noqa: S607
+             "-t", str(seconds), *options, f"file:{partial}"],
             check=True,
             capture_output=True,
             timeout=30,
@@ -48,12 +46,20 @@ def _make(target: Path, frequency: int, seconds: int) -> None:
         partial.unlink(missing_ok=True)
 
 
-def _tone(folder: Path, name: str) -> Path:
+def lab_file(
+    data_dir: Path, name: str, source: str, seconds: int, options: tuple[str, ...]
+) -> Path:
+    """The sound with this name, made by the first request that needs it."""
+    folder = data_dir / "cache" / "lab"
     target = folder / name
-    with _lock:
-        if not target.is_file():
-            folder.mkdir(parents=True, exist_ok=True)
-            _make(target, *TONES[name])
+    try:
+        with _lock:
+            if not target.is_file():
+                folder.mkdir(parents=True, exist_ok=True)
+                _make(target, source, seconds, options)
+    except (OSError, subprocess.SubprocessError):
+        log.exception("Could not make the sound %s", name)
+        raise ApiError(503, "lab_unavailable", "The tones could not be made") from None
     return target
 
 
@@ -61,10 +67,11 @@ def _tone(folder: Path, name: str) -> Path:
 def tone(name: str, request: Request) -> FileResponse:
     if name not in TONES:
         raise ApiError(404, "not_found", "No such tone")
-    try:
-        path = _tone(request.app.state.settings.data_dir / "cache" / "lab", name)
-    except (OSError, subprocess.SubprocessError):
-        log.exception("Could not make the tone %s", name)
-        raise ApiError(503, "lab_unavailable", "The tones could not be made") from None
+    frequency, seconds = TONES[name]
+    source = f"sine=frequency={frequency}:sample_rate=44100"
+    # PCM, because an encoder pads the ends and that would be heard as a gap.
+    path = lab_file(
+        request.app.state.settings.data_dir, name, source, seconds, ("-c:a", "pcm_s16le")
+    )
     # Never from the browser's cache: the lab tests what happens without the network.
     return FileResponse(path, media_type="audio/wav", headers={"Cache-Control": "no-store"})
