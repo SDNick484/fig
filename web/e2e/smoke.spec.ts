@@ -761,7 +761,10 @@ radioTest('the radio plays through a broken connection', async ({ page, line, al
     if (!audible) return
     const joins: string[] = []
     page.on('response', (response) => {
-      if (/\/api\/radio\/stations\/1\/stream\?/.test(response.url()) && response.ok()) {
+      // Not `ok()`, which is also true for 0. That is what WebKit gives for the request that it
+      // makes and drops before each stream, with or without a connection.
+      const answered = [200, 206].includes(response.status())
+      if (/\/api\/radio\/stations\/1\/stream\?/.test(response.url()) && answered) {
         joins.push(response.url())
       }
     })
