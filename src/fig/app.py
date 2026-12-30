@@ -21,6 +21,7 @@ from fig.library.scans import ScanTimer
 from fig.listenbrainz.client import connect_to_network
 from fig.listenbrainz.job import want_all_sending
 from fig.providers.service import ProviderService
+from fig.radio.fetch import Fetcher
 from fig.security.middleware import install_security
 from fig.similar.load import LibraryCache
 from fig.smart.defaults import ensure_all_defaults
@@ -31,8 +32,8 @@ def create_app(settings: Settings) -> FastAPI:
     """Migrate the database and put the routes together.
 
     Routes reach shared objects through request.app.state.settings, .db, .providers,
-    .listenbrainz, .cover_search, .similar_library, and .jobs. The job worker runs from the
-    application's startup to its shutdown.
+    .listenbrainz, .cover_search, .similar_library, .radio_fetcher, and .jobs. The job worker
+    runs from the application's startup to its shutdown.
     """
     db = Database(settings.data_dir / "fig.db")
     migrate(db)
@@ -75,6 +76,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.listenbrainz = connect_to_network(db, settings)
     app.state.cover_search = CoverSearch(app.state.providers)
     app.state.similar_library = LibraryCache()
+    app.state.radio_fetcher = Fetcher()
     install_error_handlers(app)
     install_security(app, settings)
     for router in load_routers():

@@ -105,3 +105,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Radio lab: cases 6 to 8 try 30 seconds of sound in reserve, silence during a break, and both, for a loss of Wi-Fi with the screen locked. The results from an Android phone are in the document.
 - Internet radio: the design says how a break is bridged, after the trials on two phones, and the plan has its seven tasks.
 - Internet radio: the player for stations, beside the one for songs. It joins again by itself after a break, goes on where the sound broke off, and plays a clip that nobody hears until the sound is back. The lock screen, the media keys, and the sleep timer act on whichever of the two is in use. It has no screens yet.
+- Internet radio, the first part: the server can open a station by its address, and never one inside the house. Nothing uses it yet.

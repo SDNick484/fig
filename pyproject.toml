@@ -14,6 +14,7 @@ authors = [{ name = "Nick Andrade" }]
 # Runtime versions are pinned exactly in requirements.lock. Run `make lock` after a change.
 dependencies = [
     "fastapi",
+    "h11",
     "httpx",
     "mutagen",
     "numpy",

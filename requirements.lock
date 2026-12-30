@@ -23,6 +23,7 @@ fastapi==0.168.4
     # via fig (pyproject.toml)
 h11==0.16.0
     # via
+    #   fig (pyproject.toml)
     #   httpcore
     #   uvicorn
 httpcore==1.0.9
