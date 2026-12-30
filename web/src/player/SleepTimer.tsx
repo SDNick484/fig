@@ -1,5 +1,6 @@
 import { MoonIcon } from '../ui/icons'
 import { Menu } from '../ui/Menu'
+import { inUse } from './inUse'
 import type { Sleep } from './sleep'
 import { player } from './store'
 import './SleepTimer.css'
@@ -17,11 +18,16 @@ export function SleepMenu() {
       label: `${minutes} minutes`,
       onSelect: () => player.setSleep(minutes),
     })),
-    {
-      label: sleep === 'song' ? 'End of this song ✓' : 'End of this song',
-      onSelect: () => player.setSleep('song'),
-      disabled: !player.shown.value,
-    },
+    // Radio has no end of a song to wait for.
+    ...(inUse.value?.controls.radio.value
+      ? []
+      : [
+          {
+            label: sleep === 'song' ? 'End of this song ✓' : 'End of this song',
+            onSelect: () => player.setSleep('song'),
+            disabled: !player.shown.value,
+          },
+        ]),
     ...(sleep === null ? [] : [{ label: 'Turn off', onSelect: () => player.setSleep(null) }]),
   ]
   return (

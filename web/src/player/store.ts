@@ -2,6 +2,7 @@
 // are in createPlayer.ts and in radio/player.ts.
 import { effect } from '@preact/signals'
 import { api, profileId } from '../api/client'
+import { noteRadioListening } from '../profiles/device'
 import { warmMoodbar } from '../moodbar/fetch'
 import { currentProfile } from '../profiles/current'
 import { createRadioPlayer, type RadioPlayer } from '../radio/player'
@@ -12,6 +13,7 @@ import { createControls, type Controls } from './controls'
 import { createPlayer, type Player } from './createPlayer'
 import { createEngine } from './engine'
 import { twoPlayersWork } from './gapless'
+import { inUse } from './inUse'
 import { connectMediaSession, connectTitle } from './mediaSession'
 import { playableCodecs } from './playable'
 import { volume } from './volume'
@@ -82,16 +84,20 @@ export const radio: RadioPlayer = createRadioPlayer({
   request: (path, signal) => api(path, { signal }),
   page: { window, document },
   timers,
-  onTick: player.checkSleep,
+  onTick() {
+    player.checkSleep()
+    noteRadioListening()
+  },
 })
 
 /** The buttons, for whichever of the two is in use. The player bar and the lock screen take these. */
 export const controls: Controls = createControls(player, radio)
 commands.current = { ...commands.current, togglePlay: controls.togglePlay }
+inUse.value = { radio, controls }
 
-const inUse = { ...player, ...controls }
-connectMediaSession(inUse)
-connectTitle(inUse)
+const both = { ...player, ...controls }
+connectMediaSession(both)
+connectTitle(both)
 effect(() => {
   audio.volume = volume.value
   if (spare) spare.volume = volume.value

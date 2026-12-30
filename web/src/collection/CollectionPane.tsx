@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks'
 import { showPane } from '../layout/panes'
 import type { PaneTab } from '../paneTab'
+import { stations } from '../radio/stations'
 import { FilterBar } from './FilterBar'
 import { GroupMenu } from './GroupMenu'
 import { clearFilter, failure, loading, reload, start, status, view, watchLibrary } from './store'
@@ -45,6 +46,11 @@ export function CollectionPane() {
           <button type="button" class="fig-button" onClick={() => showPane('playlists')}>
             Playlists
           </button>
+          {stations.value && (
+            <button type="button" class="fig-button" onClick={() => showPane('radio')}>
+              Radio
+            </button>
+          )}
         </div>
       </header>
       {failure.value && (

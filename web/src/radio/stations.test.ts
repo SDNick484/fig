@@ -28,9 +28,10 @@ test('the list, null until it was loaded', async () => {
 })
 
 test('a server without radio, and one that has it again', async () => {
-  fetchMock.mockResolvedValueOnce(refused('radio_off', 403))
+  fetchMock.mockResolvedValueOnce(answer({ stations: null }))
   await one.reloadStations()
   expect(one.radioOff.value).toBe(true)
+  expect(one.stations.value).toBeNull()
   fetchMock.mockResolvedValueOnce(answer({ stations: [jazz] }))
   await one.reloadStations()
   expect(one.radioOff.value).toBe(false)

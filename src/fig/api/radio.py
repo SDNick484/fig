@@ -30,13 +30,20 @@ _REFUSALS: dict[Reason, tuple[int, str]] = {
 }
 
 
+def _is_on(request: Request) -> bool:
+    on: bool = request.app.state.settings.providers_enabled
+    return on
+
+
 def require_radio(request: Request) -> None:
     """Radio reaches other services, so it is off when they are. For every radio router."""
-    if not request.app.state.settings.providers_enabled:
+    if not _is_on(request):
         raise ApiError(403, "radio_off", "Requests to other services are turned off on this server")
 
 
-router = APIRouter(dependencies=[Depends(require_radio)])
+router = APIRouter()
+# All but the list, which every page asks for at its start: a browser reports a refusal as an error.
+_with_radio = APIRouter(dependencies=[Depends(require_radio)])
 
 Db = Annotated[Database, Depends(get_db)]
 
@@ -51,7 +58,7 @@ class Station(ApiModel):
 
 
 class StationList(ApiModel):
-    stations: list[Station]
+    stations: list[Station] | None  # None while radio is off
 
 
 class Change(ApiModel):
@@ -103,13 +110,15 @@ def _store(db: Database, name: str, address: str, kind: Kind, bitrate: int | Non
 
 
 @router.get("/api/radio/stations")
-def list_stations(db: Db) -> StationList:
+def list_stations(request: Request, db: Db) -> StationList:
+    if not _is_on(request):
+        return StationList(stations=None)
     with db.read() as conn:
         rows = stations.list_all(conn)
     return StationList(stations=[_model(row) for row in rows])
 
 
-@router.post("/api/radio/stations", status_code=201)
+@_with_radio.post("/api/radio/stations", status_code=201)
 async def add_station(
     request: Request, db: Db, new: Annotated[NewStation, Depends(read_new)]
 ) -> Station:
@@ -132,7 +141,7 @@ async def add_station(
     )
 
 
-@router.patch("/api/radio/stations/{station_id}")
+@_with_radio.patch("/api/radio/stations/{station_id}")
 def change_station(station_id: int, change: Change, db: Db) -> Station:
     name = None
     if change.name is not None:
@@ -143,13 +152,16 @@ def change_station(station_id: int, change: Change, db: Db) -> Station:
         return _model(stations.change(conn, station_id, name, change.position))
 
 
-@router.delete("/api/radio/stations/{station_id}", status_code=204, response_class=Response)
+@_with_radio.delete("/api/radio/stations/{station_id}", status_code=204, response_class=Response)
 def remove_station(station_id: int, db: Db) -> None:
     with db.write() as conn:
         stations.remove(conn, station_id)
 
 
-@router.post("/api/radio/stations/{station_id}/restore")
+@_with_radio.post("/api/radio/stations/{station_id}/restore")
 def restore_station(station_id: int, db: Db) -> Station:
     with db.write() as conn:
         return _model(stations.restore(conn, station_id))
+
+
+router.include_router(_with_radio)

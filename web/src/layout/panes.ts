@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals'
 
 /** 'playlist' is the working playlist, which is a pane of its own on the phone only. */
-export type PaneId = 'context' | 'collection' | 'playlists' | 'playlist'
+export type PaneId = 'context' | 'collection' | 'playlists' | 'radio' | 'playlist'
 
 /**
  * The pane in view. On the phone it is the whole screen; wider, it is the tab of

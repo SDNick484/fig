@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { profileId } from '../api/client'
 import { LoginBanner } from '../layout/LoginBanner'
 import { nowPlaying } from '../player/commands'
+import { inUse } from '../player/inUse'
 import { SWATCHES } from './colors'
 import {
   createProfile,
@@ -160,7 +161,7 @@ export function ProfileGate({ children }: { children: ComponentChildren }) {
   const who = id === null || switching.value || afterBreak.value
   const question = who ? 'who' : kindAsked.value ? null : 'device'
   const cancellable = id !== null && switching.value && !afterBreak.value
-  const playing = nowPlaying.value?.playing === true
+  const playing = nowPlaying.value?.playing === true || inUse.value?.radio.playing.value === true
   const box = useRef<HTMLDivElement>(null)
   const open = useRef(false)
   const before = useRef<Element | null>(null)

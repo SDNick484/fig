@@ -483,8 +483,10 @@ def test_no_answer_holds_an_address(online: Settings) -> None:
 def test_every_route_is_off_without_providers(settings: Settings) -> None:
     async def test(fig: Fig) -> None:
         path = "/api/radio/stations"
+        # Every page asks this at its start, so it is no error, which a browser would report.
+        reply = await fig.client.get(path)
+        assert (reply.status_code, reply.json()) == (200, {"stations": None})
         for reply in (
-            await fig.client.get(path),
             await fig.add(),
             await fig.client.post(path, content=b"not JSON"),
             await fig.client.patch(f"{path}/1", json={"name": "A"}),

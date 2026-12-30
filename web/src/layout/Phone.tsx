@@ -1,4 +1,5 @@
-import { useRef } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
+import { watchStations } from '../radio/watch'
 import { sidebarTabs } from '../sidebar/registry'
 import { PlaylistPane } from '../slots/PlaylistPane'
 import { ProfileSwitch } from '../slots/ProfileSwitch'
@@ -11,30 +12,34 @@ const BAR: { id: PaneId; label: string }[] = [
   { id: 'playlist', label: 'Playlist' },
 ]
 
-// The saved playlists are opened from the Collection pane, so they count as part of it.
-const selected = (): PaneId =>
-  visiblePane.value === 'playlists' ? 'collection' : visiblePane.value
+// The saved playlists and the radio are opened from the Collection pane, so they count as part of it.
+const UNDER_COLLECTION = { playlists: 'Playlists', radio: 'Radio' } as const
+type Under = keyof typeof UNDER_COLLECTION
+const under = (id: PaneId): id is Under => id in UNDER_COLLECTION
+const selected = (): PaneId => (under(visiblePane.value) ? 'collection' : visiblePane.value)
 
 function SidebarPane({ id }: { id: PaneId }) {
   const Shown = sidebarTabs().find((tab) => tab.id === id)?.component
   return Shown ? <Shown /> : <p class="fig-empty">Nothing here yet.</p>
 }
 
-// Both stay mounted, so that going to the playlists and back loses nothing.
+// Each stays mounted once it was opened, so that going there and back loses nothing.
 function CollectionPanes() {
-  const playlists = visiblePane.value === 'playlists'
-  const opened = useRef(false)
-  opened.current ||= playlists
+  const shown = visiblePane.value
+  const opened = useRef(new Set<Under>())
+  if (under(shown)) opened.current.add(shown)
   return (
     <>
-      <div class="fig-panel" hidden={playlists}>
+      <div class="fig-panel" hidden={under(shown)}>
         <SidebarPane id="collection" />
       </div>
-      {opened.current && (
-        <div class="fig-panel" hidden={!playlists}>
-          <SidebarPane id="playlists" />
-        </div>
-      )}
+      {(Object.keys(UNDER_COLLECTION) as Under[])
+        .filter((id) => opened.current.has(id))
+        .map((id) => (
+          <div key={id} class="fig-panel" hidden={shown !== id}>
+            <SidebarPane id={id} />
+          </div>
+        ))}
     </>
   )
 }
@@ -48,7 +53,8 @@ function Pane({ id }: { id: PaneId }) {
 /** Under 600 px: one pane at a time. PhoneBar goes below the player. */
 export function Phone() {
   const shown = visiblePane.value
-  const title = shown === 'playlists' ? 'Playlists' : BAR.find((pane) => pane.id === shown)!.label
+  const title = under(shown) ? UNDER_COLLECTION[shown] : BAR.find((pane) => pane.id === shown)!.label
+  useEffect(watchStations, [])
   return (
     <div class="fig-pane" style={{ flex: 1 }}>
       <header class="fig-pane-header">
