@@ -1,3 +1,5 @@
+import { useEffect } from 'preact/hooks'
+import { watchStations } from '../radio/watch'
 import { sidebarTabs } from '../sidebar/registry'
 import { PlaylistPane } from '../slots/PlaylistPane'
 import { persistedSignal } from '../storage'
@@ -19,6 +21,7 @@ export function Wide() {
   const tabs = sidebarTabs()
   const selected = tabs.find((tab) => tab.id === visiblePane.value)?.id ?? tabs[0]?.id ?? ''
   const wide = layoutKind.value === 'wide'
+  useEffect(watchStations, [])
   return (
     <div class="fig-work">
       <TabStrip

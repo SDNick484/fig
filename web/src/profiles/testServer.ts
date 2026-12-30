@@ -40,6 +40,7 @@ export function server(people: Profile[], handle: Handler = () => undefined, sug
       return Promise.resolve(json({ recent: [], newest: [], favorites: [] }))
     }
     if (path === '/api/device/state') return Promise.resolve(json(null))
+    if (path === '/api/radio/stations') return Promise.resolve(json({ stations: [] }))
     const call: Call = {
       method: init.method ?? 'GET',
       path,

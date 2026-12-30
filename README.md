@@ -108,4 +108,5 @@ One line per feature, added at the end of this table.
 | Home screen app | fig has an icon and a name of its own on the home screen of a phone or a tablet, and can open without the browser's bars. See [docs/home-screen.md](docs/home-screen.md) |
 | Sleep timer | The music stops by itself after 15 to 60 minutes, once the song that plays has ended, or at the end of this song. On a phone, the button is under the playlist |
 | Dead spots | On the road, the next song is kept in memory ahead of time, and music that stopped for want of a signal goes on by itself when it is back, for up to 10 minutes |
+| Internet radio | A Radio tab with the stations of the house. Add one by the address of its stream, tap to play, and tap the song's name for the last 20. The player bar shows **Live** in place of the seek bar. On a phone, it opens from the Collection pane |
 | Radio lab | A page at `/lab/radio` that tests what a device does with a live stream while locked, before internet radio is built. See [docs/radio-lab.md](docs/radio-lab.md) |

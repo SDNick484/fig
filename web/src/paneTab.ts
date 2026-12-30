@@ -6,8 +6,10 @@ export interface PaneTab {
   label: string
   order: number
   component: ComponentType
+  /** While this answers true, the tab is left out. It may read signals. */
+  hidden?: () => boolean
 }
 
 export function inOrder(tabs: readonly PaneTab[]): PaneTab[] {
-  return [...tabs].sort((a, b) => a.order - b.order)
+  return tabs.filter((tab) => !tab.hidden?.()).sort((a, b) => a.order - b.order)
 }

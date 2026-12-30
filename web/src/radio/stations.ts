@@ -32,3 +32,12 @@ export async function reloadStations(): Promise<void> {
     })
   }
 }
+
+/** Shows a change at once, ahead of the list that the server sends next. */
+export function changeStations(to: (stations: Station[]) => Station[]): void {
+  const before = list.peek()
+  if (!before) return
+  // A list already on its way is from before this change.
+  latest++
+  list.value = to(before)
+}

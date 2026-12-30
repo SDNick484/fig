@@ -1,0 +1,182 @@
+/* The Radio tab, and the radio in the player bar. */
+
+.fig-radio-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--chrome);
+}
+
+.fig-radio-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fig-radio-station {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.fig-radio-station > strong {
+  flex: 1;
+  min-width: 120px;
+}
+
+.fig-radio-about {
+  color: var(--ink-soft);
+}
+
+.fig-current .fig-radio-about {
+  color: var(--on-bar);
+}
+
+.fig-radio-status {
+  font-weight: bold;
+}
+
+.fig-radio-form {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fig-row > .fig-radio-form {
+  flex: 1;
+  padding: 4px 0;
+}
+
+.fig-radio-form > input {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.fig-current .fig-radio-form > .fig-radio-problem {
+  color: var(--on-bar);
+}
+
+.fig-radio-trying,
+.fig-radio-problem {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.fig-radio-trying:empty {
+  display: none;
+}
+
+.fig-radio-problem {
+  padding: 4px 8px;
+  border-left: 4px solid var(--warn);
+  font-weight: bold;
+}
+
+/* In the player bar, as high as the seek bar, so that the bar keeps its size. */
+.fig-radio-live {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.fig-radio-badge {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+.fig-radio-message {
+  min-width: 0;
+}
+
+.fig-radio-message:empty {
+  display: none;
+}
+
+/* Positioned, or the words for screen readers, after a long name, make the page wider. */
+.fig-radio-name {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch);
+  overflow: hidden;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Over everything, as a sheet from the bottom on a phone. */
+.fig-radio-behind {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  background: var(--shadow);
+}
+
+.fig-radio-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100%);
+  max-height: 70%;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border: 1px solid var(--line);
+  border-radius: 10px 10px 0 0;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: 0 8px 26px var(--shadow);
+}
+
+.fig-radio-names {
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  list-style: none;
+}
+
+.fig-radio-names > li > time {
+  flex: none;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-radio-names > li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Empty while the station plays, and then it takes no room in the line, nor a gap. */
+.fig-radio-state:empty {
+  margin: 0 -6px;
+}

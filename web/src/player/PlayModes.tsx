@@ -2,6 +2,7 @@ import type { Repeat, Shuffle } from '../playlist/working'
 import { RepeatIcon, RepeatOneIcon, ShuffleIcon } from '../ui/icons'
 import { Menu } from '../ui/Menu'
 import { showToast } from '../ui/Toast'
+import { inUse } from './inUse'
 import { SleepMenu } from './SleepTimer'
 import { player } from './store'
 import './PlayerBar.css'
@@ -38,6 +39,8 @@ const look = (on: boolean) => `fig-icon-button fig-player-mode${on ? ' fig-playe
 /** Shuffle, repeat, and the sleep timer: in the player bar, and on the phone in the playlist's footer. */
 export function PlayModes() {
   const { shuffle, repeat, dynamic } = player.working.value
+  // A live program has nothing to shuffle or repeat.
+  if (inUse.value?.controls.radio.value) return <SleepMenu />
   return (
     <>
       {dynamic ? (

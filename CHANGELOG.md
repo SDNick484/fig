@@ -108,3 +108,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Internet radio, the first part: the server can open a station by its address, and never one inside the house. Nothing uses it yet.
 - Internet radio, the second part: the server keeps one list of stations for the house, and tries an address before it adds it. There is no screen for them yet.
 - Internet radio, the third part: the server plays a station to everyone who listens from one connection, keeps its last two minutes so that a break can go on where it was, and knows the names of the songs. There is no screen for it yet.
+- Internet radio: a Radio tab with the stations of the house, to play, add by address, rename, move, and remove with Undo. The player bar shows the station, the song's name, and Live, with the last 20 names a tap away. Radio that plays counts as listening for the question who is listening.
