@@ -168,11 +168,11 @@ Tier: heavy. Builds on: none. The contracts are enough to build and test it.
 **Creates:** `web/src/radio/{player,silence,stations}.ts`, `web/src/player/nowPlaying.ts` or a better name for the choice between the two. **Edits:** `web/src/player/{store,mediaSession,commands,createPlayer}.ts` as little as possible, `web/lab/radio.ts` (takes `quietClip` from `silence.ts`), `web/src/api/types.ts`.
 
 - [ ] `play` pauses the songs and joins the station within the tap. Anything that starts a song, also from the lock screen or a key, calls `stop`. The playlist, its position, and its undo steps are the same before and after.
-- [ ] Pause ends the connection, by taking the address away. Resume joins the live program with a new `n`, without `from`.
+- [ ] While it is paused, the stream's address stays in the audio element, as taking it away loses the lock screen buttons. Only a failure or a stop releases it. Resume joins the live program with a new `n`, without `from`.
 - [ ] `next` and `previous` go through `stations` and around the end.
 - [ ] A break is an error, an end, or 10 seconds in which the position stands still. The first new try is at once, inside the event. The next come after 1, 2, 4, 8, and then every 15 seconds, and at once on `online` and when the page is shown. Each has a new `n`, and `from` and `at` of the last stream that was heard. After 10 minutes by the clock it is `failed` and says so.
 - [ ] When sound is back, every waiting try is dropped and nothing joins again.
-- [ ] Silence plays from the first `waiting`, error, or end until sound is back, a pause, a stop, or `failed`. It is allowed once inside the tap. It is left out where `twoPlayersWork` says no.
+- [ ] Silence plays from the first `waiting`, error, or end until sound is back, a pause, a stop, or `failed`. It is allowed once inside the tap. It is used on Android, and wherever `twoPlayersWork` says yes (`silenceWorks` in `web/src/radio/silence.ts`).
 - [ ] On an error it asks `now`, and shows a sentence for each problem. `too_many` and `not_a_stream` are not tried again.
 - [ ] The song's name is asked for every 10 seconds while it plays, with `n` and the position. Names are kept once in a row, 20 at most, until another station plays.
 - [ ] The lock screen shows the station and the name, no position, and play, pause, previous, and next act on the radio while it is shown, and on the songs again after `stop`.

@@ -17,6 +17,12 @@ to come on phones and tablets.
 > network and has no login of its own. For access away from home, put it behind
 > Cloudflare Tunnel with Access, or use a private network such as Tailscale.
 
+## Internet radio
+
+fig can play radio stations beside your own music. The server fetches them, so they also work
+away from home. [docs/radio.md](docs/radio.md) says what radio sends and to whom, what it uses,
+and what it cannot do.
+
 ## Development
 
 You need Python 3.12 or later, Node 24 (or 22.22 and later), GNU make, and
@@ -32,7 +38,7 @@ make dev-web     # the Vite development server, which proxies /api to port 8080
 ```
 
 `make smoke` tries the whole app in Chromium and WebKit, against a server of its own
-with generated songs. It is not part of the gate. `make setup-smoke` downloads the
+with generated songs, and a made-up radio station. It is not part of the gate. `make setup-smoke` downloads the
 browsers first. Playwright builds WebKit for Debian and Ubuntu only, so elsewhere run
 `make smoke SMOKE_ARGS="--project='chromium*'"`, and CI does the rest.
 
@@ -55,7 +61,7 @@ check for those too.
 | `FIG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names and addresses the server answers to, separated by commas. Include the tunnel host name |
 | `FIG_SCAN_INTERVAL_MINUTES` | `30` | Time between library scans |
 | `FIG_TRANSCODE_CACHE_MB` | `1024` | Size limit of the transcode cache |
-| `FIG_PROVIDERS_ENABLED` | `true` | Lyrics, wiki, cover, and similar artist lookups, and sending plays to ListenBrainz |
+| `FIG_PROVIDERS_ENABLED` | `true` | Lyrics, wiki, cover, and similar artist lookups, sending plays to ListenBrainz, and internet radio |
 | `FIG_WIKI_LANGUAGE` | `en` | Wikipedia language |
 | `FIG_ACCESS_TEAM_DOMAIN` | unset | Cloudflare Access team domain, as a plain host name such as `<team>.cloudflareaccess.com`. Set it together with the audience |
 | `FIG_ACCESS_AUDIENCE` | unset | Audience (AUD) tag of the Cloudflare Access application. Without both, requests from a tunnel are refused |
