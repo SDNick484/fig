@@ -7,7 +7,7 @@ import { fakeServer } from '../playlists/testServer'
 import { reloadStations } from '../radio/stations'
 import { visiblePane } from './panes'
 
-const OFF = { status: 403, body: { error: { code: 'radio_off', message: 'Radio is off.' } } }
+const OFF = { body: { stations: null } }
 const ON = { body: { stations: [] } }
 let server: ReturnType<typeof fakeServer>
 const answers = () => act(() => new Promise<void>((done) => setTimeout(done, 0)))

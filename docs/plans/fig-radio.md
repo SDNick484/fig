@@ -20,7 +20,7 @@ Those of `docs/plans/fig-v1.md` hold. In addition:
 - Every connection to a station goes through `src/fig/radio/fetch.py`. No setting or environment variable lets it reach a private address.
 - What someone listens to is not stored and not logged: no station, no song's name, no address, at any log level.
 - Radio must not change how songs play. The tests of `web/src/player/` that exist stay as they are and pass.
-- With `providers_enabled` off, every route under `/api/radio` answers 403 `radio_off`.
+- With `providers_enabled` off, `GET /api/radio/stations` answers `{ stations: null }`, as every page asks it at its start and a browser reports a refusal as an error. Every other route under `/api/radio` answers 403 `radio_off`.
 - Tests use made-up stations: `Example Jazz`, `Sample Classical`, and `radio.example.com`.
 
 ## Shared contracts
@@ -28,7 +28,7 @@ Those of `docs/plans/fig-v1.md` hold. In addition:
 **Stations** (Task 62, used by 63 to 66)
 
 ```text
-GET    /api/radio/stations                 -> { stations: Station[] }     // in order
+GET    /api/radio/stations                 -> { stations: Station[] | null }     // in order, null while radio is off
 POST   /api/radio/stations                 { address: string, name?: string } | { directoryId: string }  -> 201 Station
 PATCH  /api/radio/stations/{id}            { name?: string, position?: number }  -> Station
 DELETE /api/radio/stations/{id}            -> 204
@@ -141,7 +141,7 @@ Tier: standard. Builds on: 61.
 - [ ] Positions stay 0, 1, 2, and so on after moves, removals, and restores. A `position` past the end means the end.
 - [ ] A removed station is gone from the list and from `find`, and restoring it brings it back at its place without asking the station. Those removed more than a day ago are deleted when another one is removed. A restore after that is 404.
 - [ ] No answer of any route holds an address.
-- [ ] Every route is 403 `radio_off` with providers off.
+- [ ] With providers off, the list is null, and every other route is 403 `radio_off`.
 
 ### Task 63: The stream
 

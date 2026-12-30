@@ -1,6 +1,6 @@
 // The stations of the house, in order. The Radio tab shows them, and Previous and Next go through them.
 import { batch, signal, type ReadonlySignal } from '@preact/signals'
-import { api, ApiError } from '../api/client'
+import { api } from '../api/client'
 import type { Station } from '../api/types'
 
 const list = signal<Station[] | null>(null)
@@ -16,21 +16,18 @@ let latest = 0
 /** Asks for the list again. Fails with an ApiError, and the list from before is still there. */
 export async function reloadStations(): Promise<void> {
   const mine = ++latest
+  let answer: { stations: Station[] | null }
   try {
-    const answer = await api<{ stations: Station[] }>('/api/radio/stations')
-    if (mine !== latest) return
-    batch(() => {
-      list.value = answer.stations
-      off.value = false
-    })
+    answer = await api('/api/radio/stations')
   } catch (error) {
     if (mine !== latest) return
-    if (!(error instanceof ApiError && error.code === 'radio_off')) throw error
-    batch(() => {
-      list.value = null
-      off.value = true
-    })
+    throw error
   }
+  if (mine !== latest) return
+  batch(() => {
+    list.value = answer.stations
+    off.value = answer.stations === null
+  })
 }
 
 /** Shows a change at once, ahead of the list that the server sends next. */
