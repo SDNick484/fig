@@ -9,6 +9,7 @@ from fastapi import FastAPI
 
 from fig import __version__
 from fig.api import mcp
+from fig.api.radio import MOST_TRIES
 from fig.api.registry import load_routers
 from fig.config import Settings
 from fig.covers.search import CoverSearch
@@ -32,8 +33,8 @@ def create_app(settings: Settings) -> FastAPI:
     """Migrate the database and put the routes together.
 
     Routes reach shared objects through request.app.state.settings, .db, .providers,
-    .listenbrainz, .cover_search, .similar_library, .radio_fetcher, and .jobs. The job worker
-    runs from the application's startup to its shutdown.
+    .listenbrainz, .cover_search, .similar_library, .radio_fetcher, .radio_tries, and .jobs. The job
+    worker runs from the application's startup to its shutdown.
     """
     db = Database(settings.data_dir / "fig.db")
     migrate(db)
@@ -77,6 +78,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.cover_search = CoverSearch(app.state.providers)
     app.state.similar_library = LibraryCache()
     app.state.radio_fetcher = Fetcher()
+    app.state.radio_tries = asyncio.Semaphore(MOST_TRIES)
     install_error_handlers(app)
     install_security(app, settings)
     for router in load_routers():
