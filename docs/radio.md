@@ -3,8 +3,8 @@
 The **Radio** tab holds one list of stations for the house. Add one by the address of its
 stream, or of a `.pls` or `.m3u` file, or search a public directory for it.
 
-**Real stations have not been tried yet.** The tests use made-up stations, so nothing here
-says that a certain station plays.
+**Few real stations have been tried.** One MP3 station from the directory played, on an Android
+phone. The tests use made-up stations, so nothing here says that a certain station plays.
 
 ## What leaves the house
 
@@ -57,8 +57,9 @@ program, with as much in reserve.
 
 With the screen locked:
 
-- **Android:** in the [trials](radio-lab.md), on one phone, radio came back by itself while
-  locked. They were made with a trial page, not with this player.
+- **Android:** radio came back by itself while locked, [on one phone](radio-lab.md), after 20 seconds
+  without a network. Soon after the start that was heard. A second break was not. Longer breaks
+  were tried only with a trial page.
 - **iPhone and iPad:** radio may stop after a longer break, and you may have to unlock the device
   for it to go on. The lock screen buttons can also go away once a paused screen goes dark. No
   iPad was tried.

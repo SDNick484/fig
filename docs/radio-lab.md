@@ -113,6 +113,21 @@ to 8 seconds after it was turned on again. One run each.
 - Not covered: a phone without a cable, which may sleep more deeply (it was told that it had no
   power, but a cable can still keep it awake), mobile data, and an iPhone.
 
+### The finished player on the Android phone
+
+Android 17 and Chrome 159, on 2026-12-29, over a USB cable, in one run: the Radio tab of fig, and a
+real station from the directory (MP3, 128 kbps) that had played for almost four minutes in all. The
+phone stayed locked. Twice, airplane mode went on and Wi-Fi off for 20 seconds. The times come from
+the page and the phone.
+
+| Break | Sound went on for | Sound was gone for | What happened, still locked |
+|---|---|---|---|
+| First | 16 s | 20 s | Silence played, and the radio came back by itself about 10 seconds after Wi-Fi did |
+| Second, 95 s after the first | All of it | 0 s | The first break had left the radio behind the live program, and that was enough |
+
+Not covered: a phone without a cable, a longer break, other stations, mobile data, and a way in from
+outside, such as a tunnel.
+
 ### Tried on a computer
 
 Chrome 159 on Linux, on 2026-12-25, with the screen on. Three of the four streams played.
