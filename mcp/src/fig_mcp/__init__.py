@@ -1,3 +1,3 @@
 """fig's MCP service: Claude reads a listener's library, plays, and playlists."""
 
-__version__ = "0.4.1"
+__version__ = "0.5.0"
