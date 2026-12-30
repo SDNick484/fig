@@ -9,6 +9,7 @@ Nothing here says what it fetched, neither in a log nor in the text of an error.
 """
 
 import asyncio
+import errno
 import functools
 import ipaddress
 import logging
@@ -20,6 +21,7 @@ import unicodedata
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
+from dataclasses import dataclass
 from types import TracebackType
 from typing import Literal, Self
 
@@ -31,6 +33,7 @@ from fig.radio import playlist_file
 
 OPEN_SECONDS = 10.0  # from the lookup to the first sound, with redirects and playlist files
 CONNECT_SECONDS = 3.0  # for one of a name's addresses
+LINE_SECONDS = 3.0  # for a line of a playlist file, while there are others
 IDLE_SECONDS = 20.0  # without a byte, once it is open
 MAX_ADDRESS = 2000
 MAX_HEAD = 16 * 1024
@@ -40,6 +43,7 @@ MAX_FILES = 2  # a playlist file, and one that it names
 MAX_LINES = 20  # of a playlist file, as each may need a lookup
 MAX_ADDRESSES = 3  # of one name
 MAX_LOOKUPS = 8  # at a time, as one that hangs cannot be stopped
+MAX_OPENINGS = 16  # at a time, as each may hold some 300 KB
 MAX_NAME = 255
 _READ = 16 * 1024
 
@@ -48,23 +52,28 @@ Kind = Literal["mp3", "aac", "other"]
 Resolve = Callable[[str, int], Iterable[str]]
 Connect = Callable[[str, int], Awaitable[socket.socket]]
 
-_KINDS: dict[str, Kind] = {
-    "audio/mpeg": "mp3",
-    "audio/mp3": "mp3",
-    "audio/mpeg3": "mp3",
-    "audio/x-mpeg": "mp3",
-    "audio/x-mp3": "mp3",
-    "audio/aac": "aac",
-    "audio/aacp": "aac",
-    "audio/x-aac": "aac",
-    "audio/x-aacp": "aac",
-    "application/ogg": "other",
-    "application/x-ogg": "other",
-    "audio/ogg": "other",
-    "audio/x-ogg": "other",
-    "audio/opus": "other",
-    "audio/vorbis": "other",
-}
+# The types that may be sound. Stations often name the wrong one, so the bytes decide which.
+_SOUND_TYPES = frozenset(
+    {
+        "",  # none was sent
+        "application/octet-stream",
+        "audio/mpeg",
+        "audio/mp3",
+        "audio/mpeg3",
+        "audio/x-mpeg",
+        "audio/x-mp3",
+        "audio/aac",
+        "audio/aacp",
+        "audio/x-aac",
+        "audio/x-aacp",
+        "application/ogg",
+        "application/x-ogg",
+        "audio/ogg",
+        "audio/x-ogg",
+        "audio/opus",
+        "audio/vorbis",
+    }
+)
 _LABEL = re.compile(r"[a-z0-9_-]{1,63}")
 _STATUS = re.compile(rb"(?:HTTP/(1\.[01])|ICY) ([0-9]{3})(?![0-9])")
 _HEAD_END = re.compile(rb"\n\r?\n")
@@ -79,7 +88,9 @@ class Refused(Exception):
 
 
 # In debug mode, asyncio logs whom it connects to. A callback inherits the value from the
-# code that scheduled it, so this covers what a connection does later, too.
+# code that scheduled it, so this covers what a connection does later, too. It does not cover
+# what the loop itself says about a slow callback: its function, with the arguments. So no
+# callback here is given an address, and no future holds one or an error that names one.
 _quiet: ContextVar[bool] = ContextVar("radio_quiet", default=False)
 
 
@@ -99,15 +110,33 @@ def _quietly() -> Iterator[None]:
         _quiet.reset(token)
 
 
-def look_up(name: str, port: int) -> list[str]:
-    return [str(info[4][0]) for info in socket.getaddrinfo(name, port, type=socket.SOCK_STREAM)]
+def look_up(name: str, port: int, flags: int = 0) -> list[str]:
+    found = socket.getaddrinfo(name, port, type=socket.SOCK_STREAM, flags=flags)
+    return [str(info[4][0]) for info in found]
+
+
+def _settle(future: asyncio.Future[None]) -> None:
+    if not future.done():
+        future.set_result(None)
 
 
 async def connect_to(address: str, port: int) -> socket.socket:
+    # Not the loop's sock_connect(), which gives the address to a callback.
+    loop = asyncio.get_running_loop()
     sock = socket.socket(socket.AF_INET6 if ":" in address else socket.AF_INET)
     try:
         sock.setblocking(False)
-        await asyncio.get_running_loop().sock_connect(sock, (address, port))
+        problem = sock.connect_ex((address, port))
+        if problem in (errno.EINPROGRESS, errno.EINTR):
+            writable: asyncio.Future[None] = loop.create_future()
+            loop.add_writer(sock, _settle, writable)
+            try:
+                await writable
+            finally:
+                loop.remove_writer(sock)
+            problem = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+        if problem:
+            raise OSError(problem, "cannot connect")
     except BaseException:
         sock.close()
         raise
@@ -169,9 +198,20 @@ def _decode(value: bytes) -> str:
         return value.decode("cp1252", "replace")
 
 
+# They turn the direction of the text around, also of what stands after the name. The other
+# characters of their category (Cf) stay, as some scripts need them to join letters.
+_BIDIRECTIONAL = frozenset(
+    "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+
+
 def clean_name(value: bytes) -> str:
     """A name as a station sends it: UTF-8, else Windows-1252, without control characters."""
-    kept = (c for c in _decode(value) if unicodedata.category(c) not in ("Cc", "Zl", "Zp"))
+    kept = (
+        c
+        for c in _decode(value)
+        if c not in _BIDIRECTIONAL and unicodedata.category(c) not in ("Cc", "Zl", "Zp")
+    )
     return "".join(kept).strip()[:MAX_NAME].strip()
 
 
@@ -205,9 +245,12 @@ def _adts_frame(head: bytes) -> _Frame | None:
     return length, word >> 34
 
 
+_FRAMES: dict[Kind, Callable[[bytes], _Frame | None]] = {"mp3": _mp3_frame, "aac": _adts_frame}
+
+
 def _two_frames(kind: Kind, sound: bytearray, start: int) -> tuple[bool, int]:
-    """Whether two frames in a row follow, and if not, where to look when there is more."""
-    frame = _mp3_frame if kind == "mp3" else _adts_frame
+    """Whether two frames in a row follow, and where, or where to look when there is more."""
+    frame = _FRAMES[kind]
     at = start
     while (at := sound.find(0xFF, at)) >= 0:
         if at + _FRAME_HEAD > len(sound):
@@ -225,15 +268,14 @@ def _two_frames(kind: Kind, sound: bytearray, start: int) -> tuple[bool, int]:
 
 
 class _Check:
-    """Looks for sound of one kind in the first bytes, and leaves out the names in them."""
+    """Looks for sound in the first bytes, and leaves out the names in them."""
 
-    def __init__(self, kind: Kind, metaint: int | None) -> None:
-        self._kind = kind
+    def __init__(self, metaint: int | None) -> None:
         self._every = metaint
         self._until_name = metaint or 0
         self._in_name = 0  # bytes left of it
         self._sound = bytearray()
-        self._at = 0
+        self._at = dict.fromkeys(_FRAMES, 0)
 
     def _take(self, data: bytes) -> None:
         if self._every is None:
@@ -254,13 +296,18 @@ class _Check:
                 self._until_name = self._every
             at += step
 
-    def passes(self, data: bytes) -> bool:
-        """Whether it is that kind, with this much more of it."""
+    def kind(self, data: bytes) -> Kind | None:
+        """What it is, with this much more of it, if that can be told."""
         self._take(data)
-        if self._kind == "other":
-            return self._sound.startswith(b"OggS")
-        found, self._at = _two_frames(self._kind, self._sound, self._at)
-        return found
+        if self._sound.startswith(b"OggS"):
+            return "other"
+        found: dict[int, Kind] = {}
+        for kind, start in self._at.items():
+            there, self._at[kind] = _two_frames(kind, self._sound, start)
+            if there:
+                found[self._at[kind]] = kind
+        # What looks like the other kind further on is chance.
+        return found[min(found)] if found else None
 
 
 class _Connection:
@@ -406,6 +453,14 @@ class Opened:
             yield data
 
 
+@dataclass
+class _Used:
+    """What one opening has used up of its limits."""
+
+    redirects: int = 0
+    files: int = 0
+
+
 class Fetcher:
     """Opens stations. The parameters are for tests only.
 
@@ -417,63 +472,87 @@ class Fetcher:
         self._resolve = resolve
         self._connect = connect
         self._lookups = threading.BoundedSemaphore(MAX_LOOKUPS)
+        self._openings = 0
 
     async def open(self, address: str) -> Opened:
         """Connect to a station, and check that it sends sound. Raises Refused.
 
         Use it as `async with await fetcher.open(address) as opened`.
         """
+        if self._openings >= MAX_OPENINGS:
+            raise Refused("no_answer")
         reason: Reason
+        self._openings += 1
         try:
             with _quietly():
                 async with asyncio.timeout(OPEN_SECONDS):
-                    return await self._open(address)
+                    url = _parse(address)
+                    return await self._open(url, await self._check(url), _Used())
         except Refused as refused:
             reason = refused.reason
         except Exception:  # whatever it is, its text may hold the address
             reason = "no_answer"
+        finally:
+            self._openings -= 1
         raise Refused(reason)  # out here, so that it does not refer to the error
 
-    async def _open(self, address: str) -> Opened:
-        url = _parse(address)
-        found = await self._check(url)
+    async def _open(self, url: httpx.URL, found: list[str], used: _Used) -> Opened:
         stream = str(url)
-        redirects = files = 0
         while True:
             connection = await self._ask(url, found)
             try:
                 location = connection.header(b"location")
                 if connection.status in (301, 302, 303, 307, 308) and location:
-                    redirects += 1
-                    if redirects > MAX_REDIRECTS:
+                    used.redirects += 1
+                    if used.redirects > MAX_REDIRECTS:
                         raise Refused("no_answer")
                     url = _join(url, location)
                     found = await self._check(url)
+                    lines = None
                 elif connection.status != 200:
                     raise Refused("no_answer")
                 else:
                     opened = await self._judge(connection, stream)
                     if isinstance(opened, Opened):
                         return opened
-                    files += 1
-                    if files > MAX_FILES:
-                        raise Refused("not_a_stream")
-                    url, found = await self._first_allowed(opened)
-                    stream = str(url)
+                    lines = opened
             except BaseException:
                 connection.close()
                 raise
             connection.close()
+            if lines is not None:
+                return await self._open_line(lines, used)
 
-    async def _first_allowed(self, lines: list[str]) -> tuple[httpx.URL, list[str]]:
+    async def _open_line(self, lines: list[str], used: _Used) -> Opened:
+        """The first station of a playlist file that is allowed and answers."""
+        used.files += 1
+        if used.files > MAX_FILES or not lines:
+            raise Refused("not_a_stream")
+        urls: list[httpx.URL] = []
         for line in lines[:MAX_LINES]:
+            with suppress(Refused):
+                urls.append(_parse(line))
+        urls = list(dict.fromkeys(urls))
+        first: Reason | None = None  # why the first one that was tried does not play
+        for url in urls:
+            reason: Reason
             try:
-                url = _parse(line)
-                return url, await self._check(url)
+                async with asyncio.timeout(None if url == urls[-1] else LINE_SECONDS):
+                    try:
+                        found = await self._check(url)
+                    except Refused as refused:
+                        if refused.reason == "not_allowed":
+                            continue
+                        raise
+                    return await self._open(url, found, used)
             except Refused as refused:
-                if refused.reason != "not_allowed":
-                    raise
-        raise Refused("not_allowed" if lines else "not_a_stream")
+                reason = refused.reason
+            except Exception:  # as in open()
+                reason = "no_answer"
+            first = first or reason
+            if reason != "no_answer":
+                break
+        raise Refused(first or "not_allowed")
 
     async def _check(self, url: httpx.URL) -> list[str]:
         """The addresses of the host, all of them public."""
@@ -492,25 +571,29 @@ class Fetcher:
     async def _look_up(self, name: str, port: int) -> list[str]:
         """Resolve in a thread of its own. One that hangs holds up nothing else, not even
         the end of the process, as a thread of the event loop's pool would."""
+        # A number, in any spelling that the system takes, needs no lookup and no thread.
+        with suppress(OSError, UnicodeError):
+            return look_up(name, port, socket.AI_NUMERICHOST)
         if not self._lookups.acquire(blocking=False):
             return []
         loop = asyncio.get_running_loop()
-        answer: asyncio.Future[list[str]] = loop.create_future()
-
-        def settle(found: list[str]) -> None:
-            if not answer.done():
-                answer.set_result(found)
+        done: asyncio.Future[None] = loop.create_future()
+        found: list[str] = []
 
         def work() -> None:
-            found: list[str] = []
             with suppress(Exception):  # a thread would print it, and it names the host
-                found = list(self._resolve(name, port))
+                found.extend(self._resolve(name, port))
             self._lookups.release()
             with suppress(RuntimeError):  # the loop is closed
-                loop.call_soon_threadsafe(settle, found)
+                loop.call_soon_threadsafe(_settle, done)
 
-        threading.Thread(target=work, name="radio-lookup", daemon=True).start()
-        return await answer
+        try:
+            threading.Thread(target=work, name="radio-lookup", daemon=True).start()
+        except Exception:  # there are too many threads, or too little memory
+            self._lookups.release()
+            return []
+        await done
+        return found
 
     async def _ask(self, url: httpx.URL, addresses: list[str]) -> _Connection:
         sock = await self._connected(addresses, _port(url))
@@ -537,8 +620,7 @@ class Fetcher:
         kind_sent = connection.header(b"content-type").partition(b";")[0].strip().lower()
         type_name = kind_sent.decode("ascii", "replace")
         metaint = _metaint(connection.header(b"icy-metaint"))
-        kind = _KINDS.get(type_name)
-        check = _Check(kind, metaint) if kind else None
+        check = _Check(metaint) if type_name in _SOUND_TYPES else None
         listed = True if type_name in playlist_file.TYPES else None
 
         start = bytearray()
@@ -555,9 +637,10 @@ class Fetcher:
                         raise Refused("hls")
                     return playlist_file.addresses(start, cut_off=bool(data))
                 continue
-            if kind and check and check.passes(data):
+            kind = check.kind(data) if check else None
+            if kind:
                 return Opened(connection, bytes(start), kind, stream, metaint)
-            if over or (listed is False and kind is None):
+            if over or (listed is False and check is None):
                 raise Refused("not_a_stream" if start else "no_answer")
 
 

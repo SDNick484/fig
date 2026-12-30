@@ -261,7 +261,8 @@ def test_the_name_that_is_looked_up_and_sent(
             # What is stored opens the same station again.
             async with await net.fetcher.open(station.stream) as again:
                 assert again.stream == station.stream
-        assert net.asked == [asked] * 2
+        # A number needs no lookup.
+        assert net.asked == ([] if "1111" in asked or asked == PUBLIC_ADDRESS else [asked] * 2)
         assert net.requests[0].split(b"\r\n")[1] == b"Host: " + host.encode()
 
     run(test)
@@ -511,6 +512,94 @@ def test_a_playlist_file_without_a_station(body: str, reason: str) -> None:
     run(test)
 
 
+@pytest.mark.parametrize("dead", ["unknown", "closed", "silent", "error", "list", "certificate"])
+def test_the_next_line_when_a_station_does_not_answer(
+    dead: str, monkeypatch: pytest.MonkeyPatch, certificate: ssl.SSLContext
+) -> None:
+    monkeypatch.setattr(fetch, "LINE_SECONDS", 0.2)
+
+    async def test(net: Net) -> None:
+        first = {
+            "unknown": "http://unknown.example.com/",
+            "certificate": "https://dead.example.com/",
+        }.get(dead, "http://dead.example.com/")
+        replies = {
+            "silent": answer(),
+            "error": answer(status="HTTP/1.1 503 Full"),
+            "list": answer(b"http://unknown.example.com/", M3U, "Content-Length: 27"),
+        }
+        net.addresses["dead.example.com"] = ["8.8.8.8"]
+        if dead in replies:
+            await net.station("dead.example.com", replies[dead], address="8.8.8.8")
+        if dead == "certificate":
+            await net.station("", STATION, address="8.8.8.8", port=443, tls=certificate)
+        body = f"http://127.0.0.1/\n{first}\n{URL}\n".encode()
+        await net.station("list.example.com", answer(body, M3U), port=81, stays=False)
+        await net.station("radio.example.com", STATION)
+        async with await net.fetcher.open("http://list.example.com:81/") as station:
+            assert station.stream == URL
+
+    run(test)
+
+
+@pytest.mark.parametrize(
+    ("lines", "reason"),
+    [
+        (["dead", "dead2"], "no_answer"),
+        (["inside", "dead"], "no_answer"),
+        (["dead", "inside"], "no_answer"),
+        (["dead", "page"], "no_answer"),  # the first one that was tried
+        (["page", "radio"], "not_a_stream"),  # it did answer
+        (["turns", "radio"], "not_allowed"),  # as any redirect to a private address
+    ],
+)
+def test_the_reason_when_no_line_plays(lines: list[str], reason: str) -> None:
+    async def test(net: Net) -> None:
+        body = "".join(f"http://{line}.example.com/\n" for line in lines).encode()
+        await net.station("list.example.com", answer(body, M3U), port=81, stays=False)
+        await net.station("page.example.com", answer(HTML, "text/html"), address="8.8.8.8")
+        await net.station("turns.example.com", redirect("http://127.0.0.1/"), address="8.8.4.4")
+        await net.station("radio.example.com", STATION)
+        net.addresses["inside.example.com"] = ["127.0.0.1"]
+        net.addresses["dead.example.com"] = net.addresses["dead2.example.com"] = ["9.9.9.9"]
+        assert await refusal(net, "http://list.example.com:81/") == reason
+
+    run(test)
+
+
+def test_many_dead_lines_have_one_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(fetch, "OPEN_SECONDS", 0.5)
+    monkeypatch.setattr(fetch, "LINE_SECONDS", 0.2)
+
+    async def test(net: Net) -> None:
+        body = "".join(f"http://radio.example.com/{number}\n" for number in range(20)).encode()
+        await net.station("list.example.com", answer(body, M3U), port=81, stays=False)
+        await net.station("radio.example.com", answer())
+        began = time.monotonic()
+        assert await refusal(net, "http://list.example.com:81/") == "no_answer"
+        assert 0.4 < time.monotonic() - began < 2
+        assert len(net.requests) == 4  # the list, and three lines
+
+    run(test)
+
+
+def test_the_last_line_has_the_time_that_is_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(fetch, "LINE_SECONDS", 0.05)
+
+    async def slowly(writer: asyncio.StreamWriter) -> None:
+        await asyncio.sleep(0.3)
+        writer.write(STATION)
+
+    async def test(net: Net) -> None:
+        body = f"{URL}\nftp://radio.example.com/\n{URL}\n".encode()  # no other one is left
+        await net.station("list.example.com", answer(body, M3U), port=81, stays=False)
+        await net.station("radio.example.com", slowly)
+        async with await net.fetcher.open("http://list.example.com:81/"):
+            pass
+
+    run(test)
+
+
 def test_a_playlist_file_in_a_playlist_file() -> None:
     async def test(net: Net) -> None:
         for number, to in ((3, "http://2.example.com/"), (2, "http://1.example.com/"), (1, URL)):
@@ -592,7 +681,7 @@ def test_the_whole_opening_has_one_deadline(slow: str, monkeypatch: pytest.Monke
 
 def test_lookups_that_hang_do_not_pile_up(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fetch, "OPEN_SECONDS", 0.05)
-    go_on, waiting = threading.Event(), []
+    go_on, waiting = threading.Event(), list[str]()
 
     def resolve(name: str, port: int) -> list[str]:
         assert threading.current_thread().daemon  # so that the process can end
@@ -605,6 +694,12 @@ def test_lookups_that_hang_do_not_pile_up(monkeypatch: pytest.MonkeyPatch) -> No
         for _ in range(fetch.MAX_LOOKUPS + 2):
             assert await refusal(net) == "no_answer"
         assert len(waiting) == fetch.MAX_LOOKUPS
+        # A number needs none.
+        await net.station(PUBLIC_ADDRESS, STATION)
+        async with await net.fetcher.open(f"http://{PUBLIC_ADDRESS}/"):
+            pass
+        for host in ("127.0.0.1", "127.1", "0x7f000001", "[::1]"):
+            assert await refusal(net, f"http://{host}/") == "not_allowed"
         go_on.set()
         async with asyncio.timeout(5):
             while len(waiting) == fetch.MAX_LOOKUPS:  # until one is over
@@ -614,6 +709,58 @@ def test_lookups_that_hang_do_not_pile_up(monkeypatch: pytest.MonkeyPatch) -> No
         run(test)
     finally:
         go_on.set()
+
+
+def test_a_thread_that_cannot_start_gives_its_place_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test(net: Net) -> None:
+        await net.station("radio.example.com", STATION)
+
+        def start(_thread: threading.Thread) -> None:
+            raise RuntimeError("can't start new thread")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(threading.Thread, "start", start)
+            for _ in range(fetch.MAX_LOOKUPS + 1):
+                assert await refusal(net) == "no_answer"
+        async with await net.fetcher.open(URL):
+            pass
+
+    run(test)
+
+
+def test_only_so_many_openings_at_a_time() -> None:
+    most = fetch.MAX_OPENINGS
+
+    async def test(net: Net) -> None:
+        await net.station("radio.example.com", STATION)
+        await net.station("silent.example.com", answer(), port=81)
+        silent = "http://silent.example.com:81/"
+        in_use = [await net.fetcher.open(URL) for _ in range(most + 1)]  # these do not count
+
+        def start() -> list[asyncio.Task[Opened]]:
+            return [asyncio.create_task(net.fetcher.open(silent)) for _ in range(most)]
+
+        async def stop(tasks: list[asyncio.Task[Opened]]) -> None:
+            for task in tasks:
+                task.cancel()
+            await asyncio.wait(tasks)
+
+        tasks = start()
+        await asyncio.sleep(0.1)
+        began = time.monotonic()
+        assert await refusal(net) == "no_answer"
+        assert time.monotonic() - began < 1
+        await stop(tasks[:1])
+        in_use.append(await net.fetcher.open(URL))  # in its place
+        await stop(tasks)
+        for _ in range(most + 1):  # a refusal gives its place back, too
+            assert await refusal(net, "http://127.0.0.1/") == "not_allowed"
+        in_use.append(await net.fetcher.open(URL))
+        for station in in_use:
+            async with station:
+                pass
+
+    run(test)
 
 
 def test_silence_ends_the_stream(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -662,9 +809,18 @@ def test_bytes_that_are_not_sound_do_not_keep_it_open(monkeypatch: pytest.Monkey
         ("audio/aacp", ADTS[9:] + ADTS * 2, "aac"),
         ("application/ogg", OGG, "other"),
         ("audio/ogg", OGG, "other"),
+        # The bytes decide, as stations often send a wrong type.
+        ("audio/mpeg", ADTS[9:] + ADTS * 2, "aac"),
+        ("audio/aacp", MP3[100:] + MP3 * 2, "mp3"),
+        ("audio/ogg", MP3 * 2, "mp3"),
+        ("audio/mpeg", OGG, "other"),
+        ("application/octet-stream", MP3 * 2, "mp3"),
+        ("application/octet-stream", ADTS * 2, "aac"),
+        (None, MP3 * 2, "mp3"),
+        ("", OGG, "other"),
     ],
 )
-def test_the_kind(kind: str, body: bytes, expected: str) -> None:
+def test_the_kind(kind: str | None, body: bytes, expected: str) -> None:
     assert opened(answer(body, kind), lambda station: station.kind) == expected
 
 
@@ -677,15 +833,17 @@ JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01" + bytes(range(256)) * 300
     [
         ("text/html", HTML),
         ("text/html", MP3 * 10),
-        (None, MP3 * 10),
+        ("text/plain", ADTS * 10),
+        ("image/jpeg", MP3 * 10),
+        ("application/json", OGG),
+        ("video/mpeg", MP3 * 10),
+        (None, HTML),
+        ("application/octet-stream", JPEG),
         ("image/jpeg", JPEG),
         ("audio/mpeg", HTML),
         ("audio/mpeg", JPEG),
-        ("audio/mpeg", ADTS * 10),
-        ("audio/aac", MP3 * 10),
-        ("audio/ogg", MP3 * 10),
         ("audio/ogg", b"x" + OGG),
-        ("audio/mpeg", OGG),
+        ("audio/mpeg", MP3 + ADTS),
         ("audio/mpeg", MP3 + b"x" + MP3),
         ("audio/mpeg", MP3 + MP3[:-1]),
         ("audio/mpeg", b"\xff" * 5000),
@@ -862,6 +1020,9 @@ def test_names_that_are_not_announced_well() -> None:
         ("a\u2028b".encode(), "ab"),
         (b"<b>Jazz</b>", "<b>Jazz</b>"),
         ("ä".encode() * 300, "ä" * 255),
+        # Marks that turn the direction of the text around, and one that a script needs
+        ("\u202eJazz\u202c \u2066a\u2069\u200e\u200f\u061c".encode(), "Jazz a"),
+        ("\u0915\u094d\u200d\u0937".encode(), "\u0915\u094d\u200d\u0937"),
         (b"", ""),
     ],
 )
@@ -934,6 +1095,45 @@ def test_nothing_is_logged_or_told(
     ours = [text for text in texts if "got a new connection" not in text]
     assert not [text for text in ours if secret.search(text)]
     assert messages[-1] == "still heard: after"
+
+
+def test_slow_callbacks_name_nobody(caplog: pytest.LogCaptureFixture) -> None:
+    """In debug mode, the loop writes each slow callback down with what it was given.
+
+    The station runs in a thread without a loop, so that every line is the fetcher's.
+    """
+    caplog.set_level(1)
+    server = socket.create_server(("127.0.0.1", 0))
+    port = server.getsockname()[1]
+
+    def serve() -> None:
+        with server, server.accept()[0] as sock:
+            sock.recv(4096)
+            sock.sendall(STATION)
+            sock.recv(1)
+
+    async def main() -> None:
+        loop = asyncio.get_running_loop()
+        loop.set_debug(True)
+        loop.slow_callback_duration = 0
+        fetcher = Fetcher(
+            lambda name, _: ["127.0.0.2" if "inside" in name else PUBLIC_ADDRESS],
+            lambda address, _: fetch.connect_to("127.0.0.1", port),
+        )
+        async with await fetcher.open(URL) as station:
+            await read(station, 100)
+        for address in (URL, "http://inside.example.com/", "http://127.0.0.1/"):  # now closed
+            with pytest.raises(Refused):
+                await fetcher.open(address)
+
+    thread = threading.Thread(target=serve)
+    thread.start()
+    asyncio.run(main())
+    thread.join()
+    lines = [record.getMessage() for record in caplog.records]
+    assert any(line.startswith("Executing ") for line in lines)
+    secret = re.compile(rf"example\.com|1\.1\.1\.1|127\.0\.0|\b{port}\b|Jazz")
+    assert [line for line in lines if secret.search(line)] == []
 
 
 def plain_connect(net: Net) -> Callable[[str, int], Awaitable[socket.socket]]:
