@@ -9,8 +9,9 @@ import { inUse } from '../player/inUse'
 import { Menu, type MenuItem } from '../ui/Menu'
 import { showToast } from '../ui/Toast'
 import { AddAddress, sentence } from './AddAddress'
+import { useSearch } from './Search'
 import { changeStations, reloadStations, stations } from './stations'
-import { statusWords } from './words'
+import { about, statusWords } from './words'
 import './radio.css'
 
 const loadProblem = signal<string | null>(null)
@@ -92,11 +93,6 @@ function remove(station: Station): void {
     }
   })
 }
-
-const KINDS = { mp3: 'MP3', aac: 'AAC', other: '' }
-
-const about = ({ kind, bitrate }: Station) =>
-  [KINDS[kind], bitrate === null ? '' : `${bitrate} kbps`].filter(Boolean).join(', ')
 
 interface RowProps {
   station: Station
@@ -221,6 +217,7 @@ export function RadioPane() {
   const list = stations.value
   const inView = visiblePane.value === 'radio'
   const tools = useRef<HTMLDivElement>(null)
+  const search = useSearch(() => void reload())
 
   // Another device may have changed the list.
   useEffect(() => {
@@ -230,37 +227,41 @@ export function RadioPane() {
   return (
     <section class="fig-pane" aria-label="Radio">
       <div ref={tools} class="fig-radio-tools">
-        {/* The search of the station directory goes here: radio/Search.tsx. */}
+        {search.form}
         <AddAddress onAdded={() => void reload()} />
       </div>
       <div class="fig-scroll">
-        {loadProblem.value && (
-          <div class="fig-empty">
-            <p role="alert">The stations could not be loaded. {loadProblem.value}</p>
-            <button type="button" class="fig-button" onClick={() => void reload()}>
-              Retry
-            </button>
-          </div>
-        )}
-        {list?.length === 0 && (
-          <p class="fig-empty">
-            No stations yet. Add address takes the address of a stream, or of a .pls or .m3u file.
-          </p>
-        )}
-        <ul class="fig-rows fig-radio-list">
-          {list?.map((station, at) => (
-            <Row
-              key={station.id}
-              station={station}
-              at={at}
-              last={at === list.length - 1}
-              onRemove={() => {
-                tools.current?.querySelector('button')?.focus()
-                remove(station)
-              }}
-            />
-          ))}
-        </ul>
+        {search.results}
+        {/* Hidden, not gone, so that the rows keep what is being typed in them. */}
+        <div hidden={search.results !== null}>
+          {loadProblem.value && (
+            <div class="fig-empty">
+              <p role="alert">The stations could not be loaded. {loadProblem.value}</p>
+              <button type="button" class="fig-button" onClick={() => void reload()}>
+                Retry
+              </button>
+            </div>
+          )}
+          {list?.length === 0 && (
+            <p class="fig-empty">
+              No stations yet. Add address takes the address of a stream, or of a .pls or .m3u file.
+            </p>
+          )}
+          <ul class="fig-rows fig-radio-list">
+            {list?.map((station, at) => (
+              <Row
+                key={station.id}
+                station={station}
+                at={at}
+                last={at === list.length - 1}
+                onRemove={() => {
+                  tools.current?.querySelector<HTMLElement>('[aria-expanded]')?.focus()
+                  remove(station)
+                }}
+              />
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   )

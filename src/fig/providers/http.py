@@ -39,6 +39,8 @@ HOST_INTERVALS: dict[str, float] = {
     "api.listenbrainz.org": 1.0,
     "labs.api.listenbrainz.org": 1.0,
 }
+# The same, for all the hosts under a domain together. Radio Browser's servers are mirrors.
+DOMAIN_INTERVALS: dict[str, float] = {"api.radio-browser.info": 1.0}
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _IPV6 = ipaddress.IPv6Network("2000::/3")  # all that is given out for the public internet
 
@@ -331,6 +333,9 @@ class ProviderHttp:
             raise Unavailable("not a plain https URL")
         host = f"host:{url.host}"
         intervals = {host: HOST_INTERVALS.get(url.host, 0.0)}
+        for domain, seconds in DOMAIN_INTERVALS.items():
+            if url.host.endswith(f".{domain}"):
+                intervals[f"domain:{domain}"] = seconds
         if first:
             intervals[self._key] = self._min_interval
         # A redirect is part of the same request, so the provider's interval passed.

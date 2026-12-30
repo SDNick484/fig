@@ -17,6 +17,7 @@ from fig.api.models import ApiModel
 from fig.db import Database
 from fig.errors import ApiError
 from fig.radio import stations
+from fig.radio.directory import Directory, Entry, Unanswered, is_id
 from fig.radio.fetch import Fetcher, Kind, Reason, Refused
 
 MOST_TRIES = 2  # addresses that are tried at a time
@@ -67,7 +68,10 @@ class Change(ApiModel):
 
 
 class NewStation(ApiModel):
-    address: str
+    """One of the two is set."""
+
+    address: str | None
+    directory_id: str | None
     name: str  # empty for the station's own
 
 
@@ -77,6 +81,23 @@ def _model(row: stations.StationRow) -> Station:
 
 def _bad_name() -> ApiError:
     return ApiError(400, "bad_request", "A name has 1 to 255 characters")
+
+
+def directory_unreachable() -> ApiError:
+    message = "The station directory does not answer. Adding by address still works"
+    return ApiError(502, "directory_unreachable", message)
+
+
+def _find(request: Request, directory_id: str) -> Entry:
+    """The station that the directory has under this id. Blocks."""
+    directory: Directory = request.app.state.radio_directory
+    try:
+        entry = directory.find(request.app.state.providers.http, directory_id)
+    except Unanswered:
+        raise directory_unreachable() from None
+    if entry is None:
+        raise ApiError(404, "not_found", "The directory does not have this station")
+    return entry
 
 
 async def read_new(request: Request) -> NewStation:
@@ -90,10 +111,14 @@ async def read_new(request: Request) -> NewStation:
     # The error for this is raised below, where it does not refer to the one that quotes the body.
     with contextlib.suppress(ValueError, RecursionError):
         data = json.loads(body)
-    if isinstance(data, dict) and "directoryId" in data:
-        raise ApiError(400, "bad_request", "Adding from the directory is not possible yet")
-    address = data.get("address") if isinstance(data, dict) else None
-    if not isinstance(address, str):
+    if not isinstance(data, dict):
+        data = {}
+    address, directory_id = data.get("address"), data.get("directoryId")
+    if "directoryId" in data:
+        # It goes into a request, so nothing but a UUID will do.
+        if "address" in data or not isinstance(directory_id, str) or not is_id(directory_id):
+            raise ApiError(400, "bad_request", "A station of the directory is named by its id")
+    elif not isinstance(address, str):
         raise ApiError(400, "bad_request", "The body must be an object with an address")
     name = data.get("name")
     if not isinstance(name, str | None):
@@ -101,7 +126,7 @@ async def read_new(request: Request) -> NewStation:
     name = stations.clean(name or "")
     if name is None:
         raise _bad_name()
-    return NewStation(address=address, name=name)
+    return NewStation(address=address, directory_id=directory_id, name=name)
 
 
 def _store(db: Database, name: str, address: str, kind: Kind, bitrate: int | None) -> Station:
@@ -122,20 +147,27 @@ def list_stations(request: Request, db: Db) -> StationList:
 async def add_station(
     request: Request, db: Db, new: Annotated[NewStation, Depends(read_new)]
 ) -> Station:
-    """Try the address, and store it if a station answers."""
+    """Try the address, and store it if a station answers.
+
+    For a station of the directory, the address is the one that the directory gives.
+    """
     fetcher: Fetcher = request.app.state.radio_fetcher
     tries: asyncio.Semaphore = request.app.state.radio_tries
     if tries.locked():  # nothing is awaited between this and taking a place
         raise ApiError(429, "busy", "fig is trying other addresses. Try again in a moment")
     async with tries:  # given back however this ends
+        address, listed = new.address or "", ""
+        if new.directory_id is not None:
+            entry = await asyncio.to_thread(_find, request, new.directory_id)
+            address, listed = entry.addresses[0], entry.name
         try:
-            async with await fetcher.open(new.address) as opened:
+            async with await fetcher.open(address) as opened:
                 pass  # it plays, which is all that is asked here
         except Refused as refused:
             status, message = _REFUSALS[refused.reason]
             raise ApiError(status, refused.reason, message) from None
     # The host of what was typed, not of what a playlist file named.
-    name = new.name or opened.name or stations.clean(httpx.URL(new.address.strip()).host)
+    name = new.name or opened.name or listed or stations.clean(httpx.URL(address.strip()).host)
     return await asyncio.to_thread(
         _store, db, name or "Station", opened.stream, opened.kind, opened.bitrate
     )

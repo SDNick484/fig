@@ -11,6 +11,60 @@
   background: var(--chrome);
 }
 
+/* The search of the directory: its field gives way first, and Add address goes below. */
+.fig-radio-search {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fig-radio-search > input {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.fig-radio-sends {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.fig-radio-found-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.fig-radio-found-head > h3 {
+  margin: 0;
+  font-size: inherit;
+}
+
+.fig-radio-found {
+  flex-wrap: wrap;
+}
+
+.fig-radio-found > .fig-button {
+  flex: none;
+}
+
+.fig-radio-found > .fig-button[aria-disabled='true'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+div.fig-radio-station > strong {
+  flex-basis: 100%;
+}
+
 .fig-radio-list {
   margin: 0;
   padding: 0;
