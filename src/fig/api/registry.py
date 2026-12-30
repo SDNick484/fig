@@ -30,6 +30,7 @@ ROUTERS: list[str] = [
     "fig.api.similar:router",
     "fig.api.lab_live:router",
     "fig.api.radio:router",
+    "fig.api.radio_stream:router",
 ]
 
 
