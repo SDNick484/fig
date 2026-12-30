@@ -96,7 +96,8 @@ lock:
 
 run:
 	FIG_MUSIC_DIR=$${FIG_MUSIC_DIR:-music} FIG_DATA_DIR=$${FIG_DATA_DIR:-data} \
-		$(PY) -m uvicorn --factory fig.app:create_app_from_env --reload --port 8080
+		$(PY) -m uvicorn --factory fig.app:create_app_from_env --reload --port 8080 \
+		--timeout-graceful-shutdown 3
 
 dev-web:
 	cd web && npm run dev

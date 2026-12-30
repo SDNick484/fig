@@ -23,6 +23,7 @@ from fig.listenbrainz.client import connect_to_network
 from fig.listenbrainz.job import want_all_sending
 from fig.providers.service import ProviderService
 from fig.radio.fetch import Fetcher
+from fig.radio.hub import Hub
 from fig.security.middleware import install_security
 from fig.similar.load import LibraryCache
 from fig.smart.defaults import ensure_all_defaults
@@ -33,8 +34,8 @@ def create_app(settings: Settings) -> FastAPI:
     """Migrate the database and put the routes together.
 
     Routes reach shared objects through request.app.state.settings, .db, .providers,
-    .listenbrainz, .cover_search, .similar_library, .radio_fetcher, .radio_tries, and .jobs. The job
-    worker runs from the application's startup to its shutdown.
+    .listenbrainz, .cover_search, .similar_library, .radio_fetcher, .radio_tries, .radio_hub, and
+    .jobs. The job worker runs from the application's startup to its shutdown.
     """
     db = Database(settings.data_dir / "fig.db")
     migrate(db)
@@ -44,6 +45,7 @@ def create_app(settings: Settings) -> FastAPI:
     worker = Worker(jobs, settings)
     scan_timer = ScanTimer(jobs, settings.scan_interval_minutes)
     transcoder = make_transcoder(settings)
+    radio_hub = Hub(lambda address: app.state.radio_fetcher.open(address))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -51,9 +53,11 @@ def create_app(settings: Settings) -> FastAPI:
             worker.start()
             scan_timer.start()
         transcoder.start()
+        radio_hub.start()
         try:
             yield
         finally:
+            await radio_hub.stop()
             await asyncio.to_thread(transcoder.stop)
             await asyncio.to_thread(worker.stop)
             await asyncio.to_thread(scan_timer.stop)
@@ -79,6 +83,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.similar_library = LibraryCache()
     app.state.radio_fetcher = Fetcher()
     app.state.radio_tries = asyncio.Semaphore(MOST_TRIES)
+    app.state.radio_hub = radio_hub
     install_error_handlers(app)
     install_security(app, settings)
     for router in load_routers():

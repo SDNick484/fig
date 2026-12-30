@@ -107,3 +107,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Internet radio: the player for stations, beside the one for songs. It joins again by itself after a break, goes on where the sound broke off, and plays a clip that nobody hears until the sound is back. The lock screen, the media keys, and the sleep timer act on whichever of the two is in use. It has no screens yet.
 - Internet radio, the first part: the server can open a station by its address, and never one inside the house. Nothing uses it yet.
 - Internet radio, the second part: the server keeps one list of stations for the house, and tries an address before it adds it. There is no screen for them yet.
+- Internet radio, the third part: the server plays a station to everyone who listens from one connection, keeps its last two minutes so that a break can go on where it was, and knows the names of the songs. There is no screen for it yet.
