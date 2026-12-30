@@ -2,14 +2,17 @@
 // scripts/make_fixtures.py). It does not replace the test on a real iPad.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { expect, test as base, type ConsoleMessage, type Page } from '@playwright/test'
 import { expectReadable } from './contrast'
 
 /** Each worker, so each browser and size, has a server of its own that has never been used. */
-async function startServer(): Promise<{ address: string; stop: () => Promise<void> }> {
+async function startServer(
+  ...args: ['radio'] | []
+): Promise<{ address: string; stop: () => Promise<void> }> {
   const script = fileURLToPath(new URL('serve.sh', import.meta.url))
-  const server = spawn(script, { stdio: ['pipe', 'pipe', 'pipe'] })
+  const server = spawn(script, args, { stdio: ['pipe', 'pipe', 'pipe'] })
   const exited = once(server, 'exit')
   let output = ''
   const address = await new Promise<string>((resolve, reject) => {
@@ -49,7 +52,9 @@ function isExpectedRefusal(message: ConsoleMessage) {
   )
 }
 
-const test = base.extend<{ streams: string[] }, { server: string }>({
+type Allowed = (message: ConsoleMessage) => boolean
+
+const test = base.extend<{ streams: string[]; alsoAllowed: Allowed[] }, { server: string }>({
   server: [
     // eslint-disable-next-line no-empty-pattern
     async ({}, provide) => {
@@ -61,9 +66,13 @@ const test = base.extend<{ streams: string[] }, { server: string }>({
   ],
   baseURL: ({ server }, provide) => provide(server),
 
+  /** Console errors that one test causes on purpose. Empty, unless the test adds to it. */
+  // eslint-disable-next-line no-empty-pattern
+  alsoAllowed: async ({}, provide) => provide([]),
+
   /** The audio that was asked for. Also fails the test for what must not happen on any page. */
   streams: [
-    async ({ context, server }, provide) => {
+    async ({ context, server, alsoAllowed }, provide) => {
       const streams: string[] = []
       const problems: string[] = []
       context.on('request', (request) => {
@@ -76,6 +85,7 @@ const test = base.extend<{ streams: string[] }, { server: string }>({
       context.on('weberror', (error) => problems.push(`page error: ${error.error().stack}`))
       context.on('console', (message) => {
         if (message.type() !== 'error' || isExpectedRefusal(message)) return
+        if (alsoAllowed.some((allows) => allows(message))) return
         problems.push(`console error: ${message.text()} (${message.location().url})`)
       })
       await provide(streams)
@@ -587,4 +597,204 @@ test('text is readable in both themes', async ({ page }) => {
   await covers.getByRole('checkbox', { name: 'Show all albums' }).check()
   await expect(covers.getByRole('list', { name: 'Albums' })).toContainText('Low Tide')
   await expectReadable(page, 'covers, the list', covers)
+})
+
+/**
+ * A TCP line between the browser and the server, on which the test can break the radio's
+ * connections. Cut, it drops those that carry a request of the radio and lets no new one through,
+ * as a phone without a network would. The rest of the page stays, so that the only errors are the
+ * ones that are expected.
+ */
+async function openLine(to: string) {
+  const { hostname, port } = new URL(to)
+  const open = new Set<Socket>()
+  /** The connections whose latest request is the radio's. */
+  const radio = new Set<Socket>()
+  let cut = false
+  const line = createServer((browser) => {
+    const server = connect(Number(port), hostname)
+    for (const [one, other] of [
+      [browser, server],
+      [server, browser],
+    ] as const) {
+      open.add(one)
+      one.on('error', () => {})
+      one.on('close', () => {
+        open.delete(one)
+        radio.delete(one)
+        other.destroy()
+      })
+    }
+    server.pipe(browser)
+    browser.on('data', (data) => {
+      const request = /^[A-Z]+ (\S+) HTTP/.exec(data.toString('latin1'))?.[1]
+      if (request?.startsWith('/api/radio/')) radio.add(browser)
+      else if (request) radio.delete(browser)
+      if (cut && radio.has(browser)) browser.destroy()
+      else server.write(data)
+    })
+  })
+  await new Promise<void>((resolve) => line.listen(0, '127.0.0.1', resolve))
+  return {
+    address: `http://127.0.0.1:${(line.address() as AddressInfo).port}`,
+    cut() {
+      cut = true
+      radio.forEach((socket) => socket.destroy())
+    },
+    mend: () => void (cut = false),
+    async close() {
+      open.forEach((socket) => socket.destroy())
+      await new Promise((resolve) => line.close(resolve))
+    },
+  }
+}
+
+/** A server with radio on and a made-up station, behind a line. See scripts/fake_station.py. */
+const radioTest = test.extend<object, { line: Awaited<ReturnType<typeof openLine>> }>({
+  line: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, provide) => {
+      const { address, stop } = await startServer('radio')
+      const line = await openLine(address)
+      await provide(line)
+      await line.close()
+      await stop()
+    },
+    { scope: 'worker' },
+  ],
+  server: [({ line }, provide) => provide(line.address), { scope: 'worker' }],
+})
+
+/** The element of the radio is not in the page, so it is noted when it is first told to play. */
+async function watchAudio(page: Page) {
+  await page.addInitScript(() => {
+    const played = new Set<HTMLMediaElement>()
+    Object.assign(window, { figPlayed: played })
+    // Kept with its `this`, which is given back to it in the call.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      played.add(this)
+      return play.call(this)
+    }
+  })
+}
+
+/** How far the radio's stream has played, in seconds, and whether it is paused. */
+const radioAudio = (page: Page) =>
+  page.evaluate(() => {
+    const played = (window as unknown as { figPlayed: Set<HTMLMediaElement> }).figPlayed
+    const audio = [...played].find((a) => a.src.includes('/api/radio/'))
+    return { at: audio?.currentTime ?? 0, paused: audio?.paused ?? true, src: audio?.src ?? '' }
+  })
+
+/** The sound goes on by this many seconds from where it is now, or from the start of a new join. */
+async function expectSoundToGoOn(page: Page, seconds: number) {
+  let { at: from, src } = await radioAudio(page)
+  await expect
+    .poll(
+      async () => {
+        const now = await radioAudio(page)
+        // A new join starts its clock again.
+        if (now.src !== src) ({ at: from, src } = now)
+        return now.at - from
+      },
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(seconds)
+}
+
+radioTest('the radio plays through a broken connection', async ({ page, line, alsoAllowed, browserName }) => {
+  // What a browser may log when its connection is cut: the failed stream, and the question for the
+  // song's name. Only for these two addresses of the one station, and only for a network failure:
+  // an answer with an error status still fails the test.
+  const station = new RegExp(`^${line.address}/api/radio/stations/1/(stream|now)\\?n=\\d+`)
+  alsoAllowed.push(
+    (message) =>
+      station.test(message.location().url) &&
+      /^Failed to load resource: (?!.*status of)/.test(message.text()),
+  )
+  await watchAudio(page)
+  await arrive(page, 'Radio')
+  await appendAlbum(page)
+  await playLantern(page)
+
+  await test.step('add a station by its address', async () => {
+    const tab = page.getByRole('tab', { name: 'Radio', exact: true })
+    if (await tab.isVisible()) await tab.tap()
+    else {
+      await show(page, 'Collection')
+      await page.getByRole('button', { name: 'Radio', exact: true }).tap()
+    }
+    await page.getByRole('button', { name: 'Add address' }).tap()
+    const field = page.getByRole('textbox', { name: 'Address of a stream' })
+    await field.fill('http://radio.example.com/live')
+    await page.getByRole('button', { name: 'Add', exact: true }).tap()
+    await expect(page.getByRole('button', { name: /^Example Jazz MP3, 128 kbps/ })).toBeVisible()
+  })
+
+  const radio = page.getByRole('region', { name: 'Radio' })
+  const name = player(page).getByRole('button', { name: /Alex Trio - Paper Lanterns/ })
+  let audible = true
+  await test.step('play it, and see the name of the song', async () => {
+    await radio.getByRole('button', { name: /^Example Jazz MP3/ }).tap()
+    await expect(player(page)).toContainText('Example Jazz')
+    await expect(player(page)).toContainText('Live')
+    await expect(page.getByRole('slider', { name: 'Seek' })).toHaveCount(0)
+    const moves = expect.poll(async () => (await radioAudio(page)).at, { timeout: 15_000 })
+    try {
+      await moves.toBeGreaterThan(1)
+    } catch (error) {
+      // Chromium must play it. The WebKit of a test machine may have no way to.
+      if (browserName !== 'webkit') throw error
+      audible = false
+      test.info().annotations.push({
+        type: 'not tried',
+        description: 'This WebKit does not play the stream, so no sound was checked.',
+      })
+      return
+    }
+    await expect(name).toBeVisible()
+  })
+
+  await test.step('break the connection, and hear it go on', async () => {
+    if (!audible) return
+    const joins: string[] = []
+    page.on('response', (response) => {
+      if (/\/api\/radio\/stations\/1\/stream\?/.test(response.url()) && response.ok()) {
+        joins.push(response.url())
+      }
+    })
+    line.cut()
+    // Long enough that what was on its way is lost, and the browser must notice.
+    await page.waitForTimeout(2000)
+    expect(joins).toEqual([])
+    line.mend()
+    await expect.poll(() => joins.length, { timeout: 30_000 }).toBeGreaterThan(0)
+    // More than the station's burst, so it is not only what the browser held before the break.
+    await expectSoundToGoOn(page, 6)
+    await expect(name).toBeVisible()
+  })
+
+  await test.step('pause, and play again', async () => {
+    await press(page, 'Pause')
+    await expect(player(page)).toContainText('Paused')
+    await expect.poll(async () => (await radioAudio(page)).paused).toBe(true)
+    await press(page, 'Play')
+    await expect(player(page).getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+    if (audible) await expectSoundToGoOn(page, 1)
+  })
+
+  await test.step('a song of the playlist, which is as it was', async () => {
+    await show(page, 'Playlist')
+    await expect(rows(page)).toHaveText([/Harbor/, /Lantern/, /Meadow/])
+    await expect(current(page)).toContainText('Lantern')
+    await rows(page).nth(0).getByText('Harbor').tap()
+    await expectSong(page, 'Harbor')
+    await expect(player(page)).not.toContainText('Live')
+    await expectToMove(page)
+    await expect.poll(async () => (await radioAudio(page)).paused).toBe(true)
+    await expect(rows(page)).toHaveText([/Harbor/, /Lantern/, /Meadow/])
+    await press(page, 'Pause')
+  })
 })

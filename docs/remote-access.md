@@ -21,6 +21,11 @@ plans, but not to private network routes. A few listeners at 160 kbps is little
 traffic, but the judgment is Cloudflare's. If that is not acceptable, use
 [Tailscale](#tailscale).
 
+[Internet radio](radio.md) adds to this. The server fetches the station, and sends it on to you,
+so away from home it uses the house's line in both directions: at 128 kbps about 58 MB an hour
+each way. Over a public host name, it is audio through Cloudflare's CDN like any other. A proxy
+must not buffer the stream. Radio has not been tried through either of the two ways.
+
 ## Cloudflare Tunnel and Access
 
 You need a domain on Cloudflare and a `cloudflared` tunnel that already runs.

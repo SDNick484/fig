@@ -1,7 +1,15 @@
-# Internet radio: what leaves the house
+# Internet radio
+
+The **Radio** tab holds one list of stations for the house. Add one by the address of its
+stream, or of a `.pls` or `.m3u` file, or search a public directory for it.
+
+**Real stations have not been tried yet.** The tests use made-up stations, so nothing here
+says that a certain station plays.
+
+## What leaves the house
 
 Radio reaches two kinds of services. With `FIG_PROVIDERS_ENABLED` at `false`, there is no
-Radio tab, and neither is asked.
+Radio tab, neither service is asked, and the server refuses the other radio requests.
 
 | To | When | What is sent |
 |---|---|---|
@@ -20,3 +28,43 @@ its own, and may hold the words.
 
 The address that the directory gives for a station is tried like one that was typed, with the
 same checks, and is kept on the server only.
+
+## What it uses
+
+At 128 kbps, an hour of radio is about 58 MB. The server takes that from the station, once for
+all who listen to it, and sends it to each listener. For a listener away from home, both go over
+the house's own line, so it is twice that there. At another bit rate, it is in proportion.
+
+A station in Ogg or Opus is converted by ffmpeg, which takes some of the server's processor.
+While the music is gone, fig may play silence in the browser, which uses some battery.
+
+## Limits
+
+- At most **4 stations play at a time**, however many listen to each. A list holds 200.
+- **HLS stations** (`.m3u8`) do not work.
+- A station whose address leads into the house, or to any other private address, is refused.
+- Radio that nobody has touched for 12 hours pauses.
+
+## When the connection breaks
+
+fig joins again by itself, and goes on where the sound broke off, as long as the server still has
+that moment: it keeps the last two minutes of a station. It stops trying after 10 minutes.
+
+A break of up to about a minute can go unheard, from what the browser holds, but only once it has
+built up a reserve. A station that was just started, and that nobody else listens to, has little
+in reserve: the first break is heard, and after it the radio is that much behind the live
+program, with as much in reserve.
+
+With the screen locked:
+
+- **Android:** in the [trials](radio-lab.md), on one phone, radio came back by itself while
+  locked. They were made with a trial page, not with this player.
+- **iPhone and iPad:** radio may stop after a longer break, and you may have to unlock the device
+  for it to go on. The lock screen buttons can also go away once a paused screen goes dark. No
+  iPad was tried.
+
+## A proxy in front of fig
+
+The stream has no end, so a proxy must not buffer it: it would hold the sound back. In nginx, set
+`proxy_buffering off;` for `/api/radio/`. Radio through a Cloudflare Tunnel or Tailscale has not
+been tried.

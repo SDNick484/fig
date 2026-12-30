@@ -172,6 +172,20 @@ folder that can be read counts as `ok`, so look at `ls /music` too.
 **Never expose fig to the internet by port forwarding.** For access away from
 home, see [remote access](remote-access.md).
 
+## Internet radio
+
+Radio needs a way out from the container to the stations. It is on unless
+`FIG_PROVIDERS_ENABLED` is `false`, which also turns off the other online lookups. See
+[internet radio](radio.md) for what it sends and uses, and what it cannot do.
+
+### A security note, if you like
+
+fig refuses every station address that leads to a private address. It cannot know the public
+address of your own router, though. Someone who can already use fig could make it send a request
+there, whose answer is not shown to them. If your router answers on that address from inside the
+house, a firewall rule on the host that keeps fig from it closes this. With Docker, such a rule
+goes in the `DOCKER-USER` chain. Remember that the public address can change.
+
 ## Claude (MCP)
 
 To ask Claude about your library and your plays, fig has a second container,
