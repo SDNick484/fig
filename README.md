@@ -110,3 +110,4 @@ One line per feature, added at the end of this table.
 | Dead spots | On the road, the next song is kept in memory ahead of time, and music that stopped for want of a signal goes on by itself when it is back, for up to 10 minutes |
 | Internet radio | A Radio tab with the stations of the house. Add one by the address of its stream, tap to play, and tap the song's name for the last 20. The player bar shows **Live** in place of the seek bar. On a phone, it opens from the Collection pane |
 | Radio lab | A page at `/lab/radio` that tests what a device does with a live stream while locked, before internet radio is built. See [docs/radio-lab.md](docs/radio-lab.md) |
+| Station directory | Search [Radio Browser](https://api.radio-browser.info) by name in the Radio tab, and add a station with one tap. See [what is sent](docs/radio.md) |

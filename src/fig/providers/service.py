@@ -101,10 +101,18 @@ class ProviderService:
         self._patient = patient
         self._check = check
 
-    def http(self, name: str, min_interval: float = 0.0) -> ProviderHttp:
+    def http(
+        self,
+        name: str,
+        min_interval: float = 0.0,
+        *,
+        patient: bool = False,
+        check: Callable[[], None] | None = None,
+    ) -> ProviderHttp:
         """For a request outside `lookup`, such as a thumbnail, under the same rules.
 
-        With providers turned off, its requests raise Unavailable.
+        With providers turned off, its requests raise Unavailable. `patient` and `check` are
+        as for the whole service, for this one.
         """
         return ProviderHttp(
             self._transport,
@@ -113,8 +121,8 @@ class ProviderService:
             min_interval,
             enabled=self._settings.providers_enabled,
             now=self._now,
-            patient=self._patient,
-            check=self._check,
+            patient=patient or self._patient,
+            check=check or self._check,
         )
 
     def lookup(self, kind: str, query: TrackQuery) -> Result[Any]:

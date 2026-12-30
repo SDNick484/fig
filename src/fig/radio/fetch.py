@@ -178,6 +178,14 @@ def _parse(address: str) -> httpx.URL:
     return url
 
 
+def normal(address: str) -> str | None:
+    """The address as it would be stored, or None if it is refused without a lookup."""
+    try:
+        return str(_parse(address))
+    except Refused:
+        return None
+
+
 def _port(url: httpx.URL) -> int:
     if url.port is not None:
         return url.port

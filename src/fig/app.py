@@ -22,6 +22,7 @@ from fig.library.scans import ScanTimer
 from fig.listenbrainz.client import connect_to_network
 from fig.listenbrainz.job import want_all_sending
 from fig.providers.service import ProviderService
+from fig.radio.directory import Directory
 from fig.radio.fetch import Fetcher
 from fig.radio.hub import Hub
 from fig.security.middleware import install_security
@@ -34,8 +35,8 @@ def create_app(settings: Settings) -> FastAPI:
     """Migrate the database and put the routes together.
 
     Routes reach shared objects through request.app.state.settings, .db, .providers,
-    .listenbrainz, .cover_search, .similar_library, .radio_fetcher, .radio_tries, .radio_hub, and
-    .jobs. The job worker runs from the application's startup to its shutdown.
+    .listenbrainz, .cover_search, .similar_library, .radio_fetcher, .radio_tries, .radio_hub,
+    .radio_directory, and .jobs. The job worker runs from the application's startup to its shutdown.
     """
     db = Database(settings.data_dir / "fig.db")
     migrate(db)
@@ -84,6 +85,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.radio_fetcher = Fetcher()
     app.state.radio_tries = asyncio.Semaphore(MOST_TRIES)
     app.state.radio_hub = radio_hub
+    app.state.radio_directory = Directory()
     install_error_handlers(app)
     install_security(app, settings)
     for router in load_routers():
