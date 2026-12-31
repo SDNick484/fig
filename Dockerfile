@@ -1,11 +1,11 @@
-FROM node:24-alpine AS web
+FROM node:26-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-FROM python:3.12-alpine
+FROM python:3.15-alpine
 RUN apk add --no-cache ffmpeg
 WORKDIR /app
 COPY requirements.lock ./
