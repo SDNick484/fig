@@ -116,5 +116,5 @@ One line per change, added at the end of this file. The oldest release comes fir
 ## Unreleased
 
 - ha-deploy: the guide says how to keep the Docker install up to date with it, beside the way without Docker. See [docs/ha-deploy.md](docs/ha-deploy.md).
-- Web: Playwright 1.66.1 and Vite 8.4.6. Dependabot proposes each new major version of a web package by itself, and none that the linter cannot read.
+- Web: Vite 8.4.6. Dependabot proposes each new major version of a web package by itself, and none that the linter cannot read.
 - CI: the Python tests also run on 3.15, which the container images use now.

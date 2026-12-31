@@ -39,6 +39,10 @@ updates:
       # The types of the Node that CI runs, and not of a newer one.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Its Chromium 161 plays a live MP3 stream only after a minute of it, so the smoke test of the
+      # radio fails: https://issues.chromium.org/issues/599011115. The next one is proposed again.
+      - dependency-name: "@playwright/test"
+        versions: ["1.66.1"]
   - package-ecosystem: docker
     directories: ["/", "/mcp"]
     schedule:
