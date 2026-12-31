@@ -1,7 +1,8 @@
 # Dependabot keeps the pinned action SHAs in .github/workflows/, the pins in pyproject.toml and
 # mcp/pyproject.toml, the versions in web/package.json and its lock file, and the base images in
-# Dockerfile and mcp/Dockerfile current. Weekly and grouped: at most one PR per ecosystem on a
-# Monday. Dependabot does not rewrite requirements.lock: a Python PR that moves a pin needs `make
+# Dockerfile and mcp/Dockerfile current. Weekly and grouped: one PR per ecosystem on a Monday, and
+# for the web one more for each new major version, so that a big step does not hold up the small ones.
+# Dependabot does not rewrite requirements.lock: a Python PR that moves a pin needs `make
 # lock` run on its branch before its checks can pass. The MCP server's shared bounds (mcp, pyjwt,
 # uvicorn) follow mcp-server-shared: take those bumps there first.
 version: 2
@@ -30,6 +31,14 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint takes no newer one (its peer range). Raise this when it does.
+      - dependency-name: typescript
+        versions: [">=6.1"]
+      # The types of the Node that CI runs, and not of a newer one.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directories: ["/", "/mcp"]
     schedule:
