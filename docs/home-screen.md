@@ -30,7 +30,10 @@ With an `https://` address, such as the one for use
 [away from home](remote-access.md):
 
 1. Open fig in Chrome.
-2. Tap the three dots, then **Install and create shortcut**, then **Install**
+2. Tap your profile, then **Settings**, then **Install**. The button is there once Chrome
+   offers it, which can take half a minute of use.
+
+Or, from Chrome's own menu: tap the three dots, then **Install and create shortcut**, then **Install**
    ([Chrome's help](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)).
 
 With an `http://` address, as at home, Chrome does not install a web app:
@@ -44,6 +47,11 @@ still add a shortcut:
 [Chrome's help](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid)
 says that a shortcut with the Chrome logo opens in Chrome, so expect the browser's
 bars.
+
+## A computer, with Chrome or Edge
+
+The same button in fig's settings installs it as an app with a window of its own. This also needs
+an `https://` address, or `http://localhost` on the machine that fig runs on.
 
 ## Plain HTTP on an iPad or iPhone
 

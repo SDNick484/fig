@@ -118,3 +118,4 @@ One line per feature, added at the end of this table.
 | Radio lab | A page at `/lab/radio` that tests what a device does with a live stream while locked, before internet radio is built. See [docs/radio-lab.md](docs/radio-lab.md) |
 | Station directory | Search [Radio Browser](https://api.radio-browser.info) by name in the Radio tab, and add a station with one tap. See [what is sent](docs/radio.md) |
 | Updates from Home Assistant | On a host with ha-deploy, a new release of the Docker images shows up in Home Assistant with an Install button. See [docs/ha-deploy.md](docs/ha-deploy.md) |
+| Install button | Install fig as an app from its own settings, in Chrome or Edge over `https`. Elsewhere the settings say how. See [docs/home-screen.md](docs/home-screen.md) |
