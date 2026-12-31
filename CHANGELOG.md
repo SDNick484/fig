@@ -112,3 +112,7 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Internet radio: a search of the Radio Browser station directory in the Radio tab, to add a station with one tap. The words searched for leave the house when the search is sent, and what is played is never reported. See [docs/radio.md](docs/radio.md).
 - Internet radio: a browser test plays a made-up station through a broken connection, on a server from which nothing can leave the machine, and the docs say what radio uses and what it cannot do.
 - Internet radio: the documents have the first result with a real station, on a locked Android phone that lost its network twice.
+
+## Unreleased
+
+- ha-deploy: the guide says how to keep the Docker install up to date with it, beside the way without Docker. See [docs/ha-deploy.md](docs/ha-deploy.md).

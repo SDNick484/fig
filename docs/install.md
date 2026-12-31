@@ -193,6 +193,8 @@ To ask Claude about your library and your plays, fig has a second container,
 
 ## Updating
 
+With ha-deploy on the host, see [fig with ha-deploy](ha-deploy.md#with-docker). Otherwise:
+
 Make a [backup](backup.md) first. Then, in the `deploy` folder:
 
 ```sh
