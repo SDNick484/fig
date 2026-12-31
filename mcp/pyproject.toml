@@ -23,7 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     # The shared tests need httpx2, and hypothesis for their property checks.
-    "httpx2==2.18.2",
+    "httpx2==2.18.4",
     "hypothesis>=6",
     "mypy==2.5.0",
     "pytest==9.2.0",
