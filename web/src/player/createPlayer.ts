@@ -1237,6 +1237,10 @@ export function createPlayer(options: PlayerOptions): Player & { dispose(): void
 
   commands.current = {
     append: act((ids: number[]) => dispatch({ type: 'append', trackIds: ids })),
+    playNext: act((ids: number[]) => {
+      const { next, keys } = added({ type: 'insertAfterCurrent', trackIds: ids })
+      edit(change({ type: 'queueNext', keys }, next))
+    }),
     queue: act((ids: number[]) => {
       const { next, keys } = added({ type: 'append', trackIds: ids })
       edit(change({ type: 'toggleQueue', keys }, next))

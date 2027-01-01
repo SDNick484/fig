@@ -78,6 +78,7 @@ beforeEach(() => {
   dismissToast()
   player = {
     append: vi.fn(),
+    playNext: vi.fn(),
     queue: vi.fn(),
     playNow: vi.fn(),
     replace: vi.fn(),
@@ -308,6 +309,7 @@ test('plus and the menu act on a node or a track, and a toast counts the tracks'
 
   for (const [name, command] of [
     ['Append', 'append'],
+    ['Play next', 'playNext'],
     ['Queue', 'queue'],
     ['Play now', 'playNow'],
     ['Replace playlist', 'replace'],
@@ -316,6 +318,7 @@ test('plus and the menu act on a node or a track, and a toast counts the tracks'
     await user.click(screen.getByRole('button', { name: 'More for Jordan Vale' }))
     await user.click(screen.getByRole('menuitem', { name }))
     await waitFor(() => expect(player[command]).toHaveBeenCalledWith([1, 2]))
+    if (command === 'playNext') expect(toast()).toContain('Playing next: 2 tracks')
   }
 
   await user.click(open('Alex Rivers'))

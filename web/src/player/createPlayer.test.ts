@@ -744,6 +744,30 @@ describe('the commands', () => {
     expect(ids()).toEqual([1, 2, 3])
   })
 
+  test('play next goes before the queue while shuffled, once, and is one undo step', async () => {
+    const { playing, player, audio, current } = make()
+    await playing(1, 2, 3)
+    player.dispatch({ type: 'setShuffle', shuffle: 'tracks' })
+    commands.current.queue([4])
+    const ids = () => player.working.value.rows.map((row) => row.trackId)
+    commands.current.playNext([5, 6])
+    expect(ids()).toEqual([1, 5, 6, 2, 3, 4])
+    expect(current()).toBe(1)
+    commands.current.undo!()
+    expect(ids()).toEqual([1, 2, 3, 4])
+    expect(player.working.value.queue).toHaveLength(1)
+    commands.current.playNext([5, 6])
+    const heard: (number | null | undefined)[] = []
+    for (let i = 0; i < 4; i++) {
+      audio.finish()
+      await settled()
+      heard.push(current())
+      await audio.ready(200)
+    }
+    expect(heard.slice(0, 3)).toEqual([5, 6, 4])
+    expect([2, 3, 4]).toContain(heard[3])
+  })
+
   test('replace while music plays: the song plays on, then the new list; undo brings the old one back', async () => {
     const { playing, player, audio, current } = make()
     await playing(1, 2)

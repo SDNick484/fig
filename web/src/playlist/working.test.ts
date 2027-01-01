@@ -198,12 +198,24 @@ describe('marks', () => {
     expect(run(queued, { type: 'toggleQueue', keys: [key(w, 2)] }).queue).toEqual([key(w, 0)])
   })
 
+  test('queueNext puts rows at the front of the queue, and moves queued ones there', () => {
+    const { list, run } = player()
+    let w = list(1, 2, 3, 4)
+    w = run(w, { type: 'toggleQueue', keys: [key(w, 0), key(w, 1)] })
+    w = run(w, { type: 'queueNext', keys: [key(w, 3), key(w, 1)] })
+    expect(w.queue).toEqual([key(w, 3), key(w, 1), key(w, 0)])
+    w = run(w, { type: 'queueNext', keys: [key(w, 2)] })
+    expect(w.queue).toEqual([key(w, 2), key(w, 3), key(w, 1), key(w, 0)])
+    expect(run(w, { type: 'queueNext', keys: [key(w, 2)] })).toBe(w)
+  })
+
   test('unknown row keys are ignored', () => {
     const { list, run } = player()
     const w = list(1)
     expect(run(w, { type: 'setCurrent', key: 'nope' })).toBe(w)
     expect(run(w, { type: 'setStopAfter', key: 'nope' })).toBe(w)
     expect(run(w, { type: 'toggleQueue', keys: ['nope'] })).toBe(w)
+    expect(run(w, { type: 'queueNext', keys: ['nope'] })).toBe(w)
     expect(run(w, { type: 'remove', keys: ['nope'] })).toBe(w)
   })
 

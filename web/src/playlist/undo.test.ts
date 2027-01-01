@@ -58,11 +58,11 @@ describe('undo', () => {
 
   test('after undoing the removal of the playing row, next does not replay it', () => {
     const { list, run, change, back, info } = setup()
-    let w = list(1, 2, 3)
+    let w = list(1, 2, 3, 4)
     w = run(w, { type: 'setCurrent', key: key(w, 1) })
     const removed = change(w, { type: 'remove', keys: [key(w, 1)] })
     expect(peekNext(back(removed), info, 'ended')).toBe(key(w, 2))
-    const queued = change(run(w, { type: 'toggleQueue', keys: [key(w, 2)] }, { type: 'setCurrent', key: key(w, 2) }), {
+    const queued = change(run(w, { type: 'toggleQueue', keys: [key(w, 3)] }, { type: 'setCurrent', key: key(w, 3) }), {
       type: 'remove',
       keys: [key(w, 1)],
     })

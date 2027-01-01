@@ -11,7 +11,7 @@ export const DRAG_TYPE = 'application/x-fig-tracks'
 /** A node, by its path, or one track. */
 export type Target = { path: readonly string[] } | { trackId: number }
 
-const tracks = (count: number) => (count === 1 ? '1 track' : `${count} tracks`)
+export const tracks = (count: number) => (count === 1 ? '1 track' : `${count} tracks`)
 
 // One after another, so the playlist gets them in the order they were asked for.
 let last: Promise<void> = Promise.resolve()
@@ -25,6 +25,7 @@ export function run(view: View, target: Target, action: Action): void {
       const ids = await found
       commands.current[action](ids)
       if (action === 'append') showToast(`Appended ${tracks(ids.length)}`)
+      if (action === 'playNext') showToast(`Playing next: ${tracks(ids.length)}`)
       if (action === 'queue') showToast(`Queued ${tracks(ids.length)}`)
       if (action === 'replace') {
         const undo = typeof commands.current.undo === 'function'

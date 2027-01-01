@@ -144,16 +144,17 @@ Nothing may depend on hover or right-click. Targets are at least 40 px high.
 | Action | Touch | Mouse and keyboard |
 |---|---|---|
 | Play a playlist row | Tap | Double-click, or Enter |
-| Row actions: queue, stop after, rate, move, remove | Three-dot button | Same, or right-click |
+| Row actions: play next, queue, stop after, rate, move, remove | Three-dot button | Same, or right-click |
 | Rate a playlist row | Tap a star in the Rating column, or in the three-dot menu | Same, and in half stars |
 | Select several rows | "Select" in the menu, then tap | Ctrl or Shift and click |
 | Reorder | Drag by a handle in select mode | Drag the row |
 | Add from the collection | Tap to open, plus button to append | Double-click appends, or drag |
 | Seek | Drag on the moodbar | Click or drag, arrow keys |
 
-Collection actions are Append, Queue, Play now, and Replace playlist. All of them
-act on the working playlist. Play now inserts after the current track and starts
-it.
+Collection actions are Append, Play next, Queue, Play now, and Replace playlist.
+All of them act on the working playlist. Play next inserts after the current track
+and puts it at the front of the queue, so it also goes before a shuffled order. Play
+now inserts after the current track and starts it.
 
 ### 4.4 Style
 
@@ -387,6 +388,7 @@ on alone. Phones and tablets use one element until their row in
 - The play order is a list separate from the visible rows, so shuffle never moves
   them.
 - The next track comes from the queue, then the play order, then the repeat mode.
+  A queued track that the play order would have played next anyway plays once.
 - Repeat: off, track, album, and playlist. Shuffle: off, tracks, and albums.
 - Starting shuffle puts the current track first. Added tracks land at random
   positions after it. Previous follows what was really played, and restarts the

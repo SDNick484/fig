@@ -204,6 +204,10 @@ function Pane() {
       const rate = (rating: number | null) => track && void setRating(track.id, rating)
       const items: MenuItem[] = [
         {
+          label: 'Play next',
+          onSelect: () => player.dispatch({ type: 'queueNext', keys: [key] }),
+        },
+        {
           label: queue.has(key) ? 'Unqueue' : 'Queue',
           onSelect: () => player.dispatch({ type: 'toggleQueue', keys: [key] }),
         },
@@ -367,6 +371,14 @@ function Pane() {
       {selecting && (
         <div class="fig-playlist-tools" role="toolbar" aria-label="Selected rows">
           <span>{chosen.length} selected</span>
+          <button
+            type="button"
+            class="fig-button"
+            disabled={!chosen.length}
+            onClick={() => player.dispatch({ type: 'queueNext', keys: chosen })}
+          >
+            Play next
+          </button>
           <button
             type="button"
             class="fig-button"

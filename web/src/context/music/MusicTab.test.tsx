@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { profileId } from '../../api/client'
 import { libraryChanged } from '../../collection/store'
 import { commands, nowPlaying, type PlayerCommands } from '../../player/commands'
+import { Toaster } from '../../ui/Toast'
 import { contextTabs } from '../registry'
 import { MusicTab } from './MusicTab'
 import { statsChanged } from './refresh'
@@ -133,18 +134,25 @@ test('a cover that cannot be loaded leaves an empty square', async () => {
 test('favorite tracks have a plus button and the collection menu', async () => {
   mockFetch(routes())
   const append = vi.fn<(ids: number[]) => void>()
+  const playNext = vi.fn<(ids: number[]) => void>()
   const queue = vi.fn<(ids: number[]) => void>()
   const playNow = vi.fn<(ids: number[]) => void>()
   const replace = vi.fn<(ids: number[]) => void>()
-  commands.current = { ...before, append, queue, playNow, replace }
+  commands.current = { ...before, append, playNext, queue, playNow, replace }
   nowPlaying.value = { trackId: 1, positionMs: 0, playing: true }
-  render(<MusicTab />)
+  render(
+    <>
+      <MusicTab />
+      <Toaster />
+    </>,
+  )
   const favorites = await box('Favorite tracks by The Examples')
   const user = userEvent.setup()
   await user.click(within(favorites).getByRole('button', { name: 'Append Song 1' }))
   expect(append).toHaveBeenLastCalledWith([1])
   for (const [label, command] of [
     ['Append', append],
+    ['Play next', playNext],
     ['Queue', queue],
     ['Play now', playNow],
     ['Replace playlist', replace],
@@ -152,6 +160,7 @@ test('favorite tracks have a plus button and the collection menu', async () => {
     await user.click(within(favorites).getByRole('button', { name: 'Actions for Song 1' }))
     await user.click(screen.getByRole('menuitem', { name: label }))
     expect(command).toHaveBeenLastCalledWith([1])
+    if (command === playNext) expect(screen.getByRole('status')).toHaveTextContent('Playing next: 1 track')
   }
   await user.dblClick(within(favorites).getByText('Song 1'))
   expect(append).toHaveBeenCalledTimes(3)

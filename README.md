@@ -89,7 +89,7 @@ One line per feature, added at the end of this table.
 | Profiles and settings | Choose who is listening, be asked again on a shared device after a break, and set streaming quality, moodbar style, profile details, and library scans |
 | Local covers | Cover art from the file or its folder, served at 64, 300, and 1000 px |
 | Wiki | A Wikipedia summary and picture for the artist, album, or title, with nothing shown when in doubt |
-| Playlists tab | Open, append, queue, rename, or delete saved and smart playlists, and edit the rules of a smart one while you watch what matches |
+| Playlists tab | Open, append, play next, queue, rename, or delete saved and smart playlists, and edit the rules of a smart one while you watch what matches |
 | Online lyrics | Lyrics from LRCLIB for songs that have none of their own, unless `FIG_PROVIDERS_ENABLED` is `false` |
 | Fetched covers | An album without a cover of its own gets one from the Cover Art Archive, unless providers are turned off |
 | Playback anywhere | A browser gets the original file when it can play it, and otherwise an AAC copy at 160 kbps. Away from home, large files are converted too, which saves data |
@@ -119,3 +119,4 @@ One line per feature, added at the end of this table.
 | Station directory | Search [Radio Browser](https://api.radio-browser.info) by name in the Radio tab, and add a station with one tap. See [what is sent](docs/radio.md) |
 | Updates from Home Assistant | On a host with ha-deploy, a new release of the Docker images shows up in Home Assistant with an Install button. See [docs/ha-deploy.md](docs/ha-deploy.md) |
 | Install button | Install fig as an app from its own settings, in Chrome or Edge over `https`. Elsewhere the settings say how. See [docs/home-screen.md](docs/home-screen.md) |
+| Play next | In the menu of any song, album, or playlist: it plays right after the current song, before what is queued, and also while the playlist is shuffled |

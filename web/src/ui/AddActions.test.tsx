@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { AddActions } from './AddActions'
 
-test('the plus button appends, and the menu offers the four actions', async () => {
+test('the plus button appends, and the menu offers the five actions', async () => {
   const onAction = vi.fn()
   const outer = vi.fn()
   render(
@@ -19,6 +19,7 @@ test('the plus button appends, and the menu offers the four actions', async () =
   expect(outer).not.toHaveBeenCalled()
   for (const [label, action] of [
     ['Append', 'append'],
+    ['Play next', 'playNext'],
     ['Queue', 'queue'],
     ['Play now', 'playNow'],
     ['Replace playlist', 'replace'],

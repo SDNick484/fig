@@ -21,6 +21,7 @@ const LIST = {
 const mock = <K extends keyof PlayerCommands>() => vi.fn<NonNullable<PlayerCommands[K]>>()
 const player = {
   append: mock<'append'>(),
+  playNext: mock<'playNext'>(),
   queue: mock<'queue'>(),
   playNow: mock<'playNow'>(),
   replace: mock<'replace'>(),
@@ -230,6 +231,7 @@ test('a playlist that cannot be opened says so, with Retry', async () => {
 
 test.each([
   ['Append', 'append', 'Appended Road trip'],
+  ['Play next', 'playNext', 'Playing next: Road trip'],
   ['Queue', 'queue', 'Queued Road trip'],
 ] as const)('%s in the menu', async (item, command, message) => {
   server()
@@ -245,7 +247,7 @@ test('only smart playlists offer Play endlessly and Edit rules', async () => {
   const user = await show()
   const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
   await user.click(screen.getByRole('button', { name: 'Actions for Road trip' }))
-  const both = ['Append', 'Queue', 'Move up', 'Move down', 'Rename', 'Delete']
+  const both = ['Append', 'Play next', 'Queue', 'Move up', 'Move down', 'Rename', 'Delete']
   expect(items()).toEqual(both)
   await user.keyboard('{Escape}')
   await user.click(screen.getByRole('button', { name: 'Actions for Favorites' }))

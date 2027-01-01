@@ -95,8 +95,11 @@ function move(item: Summary, by: 1 | -1): void {
   moves = moves.then(send)
 }
 
-type Use = 'open' | 'append' | 'queue' | 'endless'
-const DONE = { open: 'Opened', append: 'Appended', queue: 'Queued' }
+type Use = 'open' | 'append' | 'playNext' | 'queue' | 'endless'
+const DONE = { open: 'Opened', append: 'Appended', playNext: 'Playing next:', queue: 'Queued' }
+const FAILED = {
+  open: 'opened', append: 'appended', playNext: 'added', queue: 'queued', endless: 'played endlessly',
+}
 /** The song to start with, and those an endless list keeps after it. */
 const FIRST_PICKS = { count: 1 + KEEP_UPCOMING, upcoming: [], recent: [] }
 let opened = 0
@@ -136,6 +139,7 @@ async function give(item: Summary, how: Use): Promise<void> {
       return
     }
     if (how === 'append') commands.current.append(ids)
+    else if (how === 'playNext') commands.current.playNext(ids)
     else if (how === 'queue') commands.current.queue(ids)
     else if (smart) commands.current.replace(ids)
     else {
@@ -149,8 +153,7 @@ async function give(item: Summary, how: Use): Promise<void> {
     )
   } catch (error) {
     if (stale()) return
-    const verb = how === 'endless' ? 'played endlessly' : DONE[how].toLowerCase()
-    showToast(`${item.name} could not be ${verb}. ${(error as ApiError).message}`, {
+    showToast(`${item.name} could not be ${FAILED[how]}. ${(error as ApiError).message}`, {
       label: 'Retry',
       run: () => void give(item, how),
     })
@@ -235,6 +238,7 @@ function Row({ item, at, up, down, onDeleted }: RowProps) {
 
   const items: MenuItem[] = [
     { label: 'Append', onSelect: () => void give(item, 'append') },
+    { label: 'Play next', onSelect: () => void give(item, 'playNext') },
     { label: 'Queue', onSelect: () => void give(item, 'queue') },
     { label: 'Move up', disabled: !up, onSelect: () => shift(-1) },
     { label: 'Move down', disabled: !down, onSelect: () => shift(1) },

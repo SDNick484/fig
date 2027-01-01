@@ -41,6 +41,27 @@ describe('next', () => {
     expect(peekNext(w, info, 'ended')).toBe(key(w, 1))
   })
 
+  test('a queued row that is next in the order anyway is heard once', () => {
+    const { list, run, info } = player()
+    let w = list(1, 2, 3)
+    w = run(w, { type: 'setCurrent', key: key(w, 0) }, { type: 'toggleQueue', keys: [key(w, 1)] })
+    expect(follow(run, info, w, 10)[0]).toEqual([2, 3])
+  })
+
+  test('a queued row from another album does not end repeat album', () => {
+    const { list, run, info } = player(
+      library([1, 2, 3].map((id) => track(id, { album: id === 2 ? 'Other' : 'Same', trackNo: id }))),
+    )
+    let w = list(1, 2, 3)
+    w = run(
+      w,
+      { type: 'setCurrent', key: key(w, 0) },
+      { type: 'setRepeat', repeat: 'album' },
+      { type: 'queueNext', keys: [key(w, 1)] },
+    )
+    expect(follow(run, info, w, 5)[0]).toEqual([2, 3, 1, 3, 1])
+  })
+
   test('at the end with repeat off there is nothing, for both reasons', () => {
     const { list, run, info } = player()
     let w = list(1)
@@ -158,6 +179,25 @@ describe('shuffle', () => {
     w = run(w, { type: 'setCurrent', key: w.order[3]! }, { type: 'insertAfterCurrent', trackIds: [101, 102] })
     expect(follow(run, info, w, 2)[0]).toEqual([101, 102])
   })
+
+  test.each(['off', 'tracks', 'albums'] as const)(
+    'with shuffle %s, added rows that play next are heard once, before the queue, and the order goes on',
+    (shuffle) => {
+      const { list, run, info } = player()
+      const playNext = (w: Working, ...trackIds: number[]) => {
+        const added = run(w, { type: 'insertAfterCurrent', trackIds })
+        const keys = added.rows.filter((row) => trackIds.includes(row.trackId)).map((row) => row.key)
+        return run(added, { type: 'queueNext', keys })
+      }
+      let w = run(list(...ids), { type: 'setShuffle', shuffle })
+      w = run(w, { type: 'setCurrent', key: w.order[3]! })
+      const upcoming = orderIds(w).slice(4)
+      const queued = upcoming[5]!
+      w = run(w, { type: 'toggleQueue', keys: [w.order[9]!] })
+      w = playNext(playNext(w, 101, 102), 103)
+      expect(follow(run, info, w, 100)[0]).toEqual([103, 101, 102, queued, ...upcoming])
+    },
+  )
 
   // Three albums of four tracks. Rows hold them back to front.
   const songs = Array.from({ length: 12 }, (_, i) =>

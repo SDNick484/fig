@@ -10,6 +10,7 @@
 //   { type: 'sort', by, descending }            stable sort of the rows themselves
 //   { type: 'clear' }                           take every row out and forget loadedFrom
 //   { type: 'toggleQueue', keys }               queue each row at the end, or unqueue it
+//   { type: 'queueNext', keys }                 put rows at the front of the queue, in this order
 //   { type: 'setStopAfter', key }               mark one row, or none with null
 //   { type: 'useStopAfter' }                    the marked row has ended: clear the mark if it is the current row
 //   { type: 'setRepeat', repeat }               off, track, album, or playlist
@@ -40,7 +41,7 @@ import {
   upcomingIds,
 } from './dynamic'
 import type { Dynamic, Similar } from './dynamic'
-import { mergeShuffled, playsAfterWrap, shuffledOrder } from './order'
+import { mergeShuffled, peekNext, playsAfterWrap, shuffledOrder } from './order'
 
 /** Why fig picked a song: `name` is the starting artist, or the genre. */
 export type Reason =
@@ -60,7 +61,10 @@ export interface Working {
   /** The play order: every row key once. It is the row order unless shuffle is on. */
   order: string[]
   current: string | null
-  /** The row the order goes on from. A queued row does not move it, and removing it moves it back. */
+  /**
+   * The row the order goes on from. Removing it moves it back. A queued row moves it only if it
+   * was next in the order too.
+   */
   place: string | null
   queue: string[]
   stopAfter: string | null
@@ -84,6 +88,7 @@ export type Action =
   | { type: 'sort'; by: SortColumn; descending: boolean }
   | { type: 'clear' }
   | { type: 'toggleQueue'; keys: string[] }
+  | { type: 'queueNext'; keys: string[] }
   | { type: 'setStopAfter'; key: string | null }
   | { type: 'useStopAfter' }
   | { type: 'setRepeat'; repeat: Repeat }
@@ -322,6 +327,13 @@ function toggleQueue(w: Working, keys: string[]): Working {
   return changed ? { ...w, queue: [...queue] } : w
 }
 
+function queueNext(w: Working, keys: string[]): Working {
+  const known = new Set(keysOf(w.rows))
+  const queue = [...new Set([...keys.filter((key) => known.has(key)), ...w.queue])]
+  const same = queue.length === w.queue.length && queue.every((key, i) => key === w.queue[i])
+  return same ? w : { ...w, queue }
+}
+
 const remember = (history: string[], key: string): string[] => [...history, key].slice(-HISTORY_LIMIT)
 
 function setCurrent(
@@ -352,7 +364,11 @@ function setCurrent(
     next.place = key
     return remove(next, tooOld(next, [w.current, keep]))
   }
-  if (w.queue.includes(key)) return { ...next, queue: w.queue.filter((queued) => queued !== key) }
+  if (w.queue.includes(key)) {
+    next.queue = w.queue.filter((queued) => queued !== key)
+    // If the order would have played it now anyway, it goes on from here, or the row plays twice.
+    if (peekNext({ ...w, queue: [] }, info, 'button') !== key) return next
+  }
   if (playsAfterWrap(w, key, info)) next.order = shuffledOrder(w.rows, key, w.shuffle, info, random)
   next.place = key
   return next
@@ -551,6 +567,8 @@ export function apply(w: Working, a: Action, info: TrackLookup, random: () => nu
         : { ...emptyWorking(), ...ownModes(w) }
     case 'toggleQueue':
       return toggleQueue(w, a.keys)
+    case 'queueNext':
+      return queueNext(w, a.keys)
     case 'setStopAfter':
       if (a.key === w.stopAfter || (a.key !== null && !w.rows.some((row) => row.key === a.key))) return w
       return { ...w, stopAfter: a.key }
