@@ -2,10 +2,11 @@
 import { PlusIcon } from './icons'
 import { Menu, type MenuItem } from './Menu'
 
-export type Action = 'append' | 'queue' | 'playNow' | 'replace'
+export type Action = 'append' | 'playNext' | 'queue' | 'playNow' | 'replace'
 
 const ACTIONS: readonly [Action, string][] = [
   ['append', 'Append'],
+  ['playNext', 'Play next'],
   ['queue', 'Queue'],
   ['playNow', 'Play now'],
   ['replace', 'Replace playlist'],
@@ -19,7 +20,7 @@ export interface AddActionsProps {
   onAction: (action: Action) => void
   /** Of the plus button, for rows that keep one tab stop. */
   tabIndex?: number
-  /** Further entries of the menu, after the four. */
+  /** Further entries of the menu, after the five. */
   more?: readonly MenuItem[]
 }
 

@@ -33,6 +33,7 @@ test.each([1, 2, 3])('random actions keep the invariants (seed %i)', (seed) => {
     ]
     const others: (() => Action)[] = [
       () => ({ type: 'toggleQueue', keys: some() }),
+      () => ({ type: 'queueNext', keys: some() }),
       () => ({ type: 'setStopAfter', key: random() < 0.3 ? null : one() }),
       () => ({ type: 'useStopAfter' }),
       () => ({ type: 'setRepeat', repeat: pick(['off', 'track', 'album', 'playlist'] as const) }),

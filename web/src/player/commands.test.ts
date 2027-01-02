@@ -18,6 +18,7 @@ test('commands do nothing until the player replaces them', async () => {
   expect(() => {
     commands.current.append([1])
     commands.current.queue([1])
+    commands.current.playNext([1])
     commands.current.playNow([1])
     commands.current.replace([1], { playlistId: 1, name: 'Morning', revision: 2 })
     commands.current.seek(10)

@@ -119,3 +119,4 @@ One line per change, added at the end of this file. The oldest release comes fir
 - Web: Vite 8.4.6. Dependabot proposes each new major version of a web package by itself, and none that the linter cannot read.
 - CI: the Python tests also run on 3.15, which the container images use now.
 - Settings has an Install button, where the browser offers to install fig as an app, and says what to do where it does not. See [docs/home-screen.md](docs/home-screen.md).
+- Play next, in the menus of the collection, the music tab, the playlists, and the playlist's rows: it goes before everything that is queued, and before a shuffled order. Fixed: a queued song that was next in the list anyway played twice in a row.

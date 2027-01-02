@@ -193,6 +193,14 @@ test('the menu queues, marks stop-after, rates, and removes', async () => {
   expect(names()).toEqual(['Alder', 'Birch'])
 })
 
+test('Play next in the menu puts a row at the front of the queue', async () => {
+  const { user } = await show()
+  await choose(user, 'Alder', 'Queue')
+  await choose(user, 'Birch', 'Play next')
+  expect(within(rowOf('Birch')).getByRole('img', { name: 'Queued, number 1' })).toBeInTheDocument()
+  expect(within(rowOf('Alder')).getByRole('img', { name: 'Queued, number 2' })).toBeInTheDocument()
+})
+
 test('the stars of a row rate it, and do not play or drag it', async () => {
   const { user } = await show()
   routes['PUT /api/tracks/2/rating'] = () => ({
@@ -256,6 +264,20 @@ test('select mode queues and removes the selected rows that are shown', async ()
   expect(names()).toEqual(['Cedar', 'Alder', 'Dogwood'])
   await user.click(button('Done'))
   expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
+})
+
+test('Play next in select mode puts the selected rows before the queue, in their order', async () => {
+  const { user } = await show([1, 2, 3, 4])
+  await choose(user, 'Cedar', 'Queue')
+  const [cedar] = player.working.value.queue
+  await choose(user, 'Birch', 'Select')
+  fireEvent.click(rowOf('Alder'))
+  await settle()
+  await user.click(button('Play next'))
+  const { queue, rows } = player.working.value
+  const chosen = rows.filter((row) => queue.includes(row.key) && row.key !== cedar)
+  expect(chosen).toHaveLength(2)
+  expect(queue).toEqual([...chosen.map((row) => row.key), cedar])
 })
 
 test('Move up and Move down move the selected rows as one', async () => {

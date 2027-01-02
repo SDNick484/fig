@@ -1,4 +1,5 @@
 import { profileId, ApiError } from '../../api/client'
+import { tracks } from '../../collection/actions'
 import { commands } from '../../player/commands'
 import { AddActions, type Action } from '../../ui/AddActions'
 import type { MenuItem } from '../../ui/Menu'
@@ -13,8 +14,9 @@ export async function run(command: Action, ids: Ids): Promise<void> {
     // Ids already at hand are sent within the tap, which browsers want for playing.
     if (!Array.isArray(found)) found = await found
     if (profileId.value !== profile) return
-    if (found.length) commands.current[command](found)
-    else showToast('There are no songs to add')
+    if (!found.length) return showToast('There are no songs to add')
+    commands.current[command](found)
+    if (command === 'playNext') showToast(`Playing next: ${tracks(found.length)}`)
   } catch (error) {
     showToast(error instanceof ApiError ? error.message : 'Something went wrong')
   }

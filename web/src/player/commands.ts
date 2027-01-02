@@ -13,6 +13,8 @@ export interface LoadedFrom {
 
 export interface PlayerCommands {
   append(ids: number[]): void
+  /** Before everything that is queued. */
+  playNext(ids: number[]): void
   queue(ids: number[]): void
   playNow(ids: number[]): void
   replace(ids: number[], from?: LoadedFrom): void
@@ -34,6 +36,7 @@ const nothing = () => {}
 export const commands: { current: PlayerCommands } = {
   current: {
     append: nothing,
+    playNext: nothing,
     queue: nothing,
     playNow: nothing,
     replace: nothing,
